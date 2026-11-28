@@ -1,0 +1,53 @@
+{#
+=====================================================================
+ set.html – ein Lernset ansehen
+=====================================================================
+ Wird angezeigt von: set_anzeigen() in main.py  (URL: /set/<id>)
+
+ Bekommt von main.py:
+   set     das Lernset: set.id, set.name, set.fach (Name), set.fach_id
+   karten  Liste der Karteikarten: k.id, k.vorderseite, k.rueckseite
+
+ Führt weiter zu:
+   ← Pfeil             → /                        (Startseite)
+   "▶ Lernen"          → /set/<id>/lernen
+   "✎ Bearbeiten"      → /set/<id>/bearbeiten
+   "Lernset löschen"   → Lösch-Fenster → POST /set/<id>/loeschen
+=====================================================================
+#}
+{% extends "base.html" %}
+
+{% block titel %}{{ set.name }} – Vokabeltrainer{% endblock %}
+
+{% block zurueck %}{{ url_for('index') }}{% endblock %}
+
+{% block inhalt %}
+<span class="fach">{{ set.fach }}</span>
+<h1>{{ set.name }}</h1>
+
+<div class="aktionen">
+    <a class="button" href="{{ url_for('lernen', set_id=set.id) }}">▶ Lernen</a>
+    <a class="button grau" href="{{ url_for('set_bearbeiten', set_id=set.id) }}">✎ Bearbeiten</a>
+    {# Lösch-Button: öffnet das gemeinsame Lösch-Fenster (static/loeschen.js) #}
+    <button type="button" class="button gefahr"
+            data-loeschen="{{ url_for('set_loeschen', set_id=set.id) }}"
+            data-titel="Lernset „{{ set.name }}“ löschen?"
+            data-warnung="Achtung: Dabei werden auch {{ karten|length }} Karteikarte{{ '' if karten|length == 1 else 'n' }} unwiderruflich gelöscht!">Lernset löschen</button>
+</div>
+
+{# ---------- Alle Karten als Tabelle (nur ansehen, ändern geht über "Bearbeiten") ---------- #}
+<h2>Karteikarten ({{ karten|length }})</h2>
+<table>
+    <thead>
+        <tr><th>Vorderseite</th><th>Rückseite</th></tr>
+    </thead>
+    <tbody>
+    {% for k in karten %}
+        <tr>
+            <td>{{ k.vorderseite }}</td>
+            <td>{{ k.rueckseite }}</td>
+        </tr>
+    {% endfor %}
+    </tbody>
+</table>
+{% endblock %}

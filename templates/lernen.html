@@ -1,0 +1,51 @@
+{#
+=====================================================================
+ lernen.html – Lernmodus
+=====================================================================
+ Wird angezeigt von: lernen() in main.py  (URL: /set/<id>/lernen)
+
+ Bekommt von main.py:
+   set     das Lernset (für Überschrift und Zurück-Pfeil)
+   karten  Liste von Dictionaries {id, set_id, vorderseite, rueckseite}
+
+ Die Karten werden unten mit |tojson in eine JavaScript-Variable KARTEN
+ geschrieben. Ab da übernimmt static/lernen.js: Karte anzeigen, umdrehen,
+ blättern – alles im Browser, ohne den Server erneut zu fragen.
+
+ Führt weiter zu:
+   ← Pfeil   → /set/<id>   (zurück zum Lernset)
+=====================================================================
+#}
+{% extends "base.html" %}
+
+{% block titel %}Lernen: {{ set.name }}{% endblock %}
+
+{% block zurueck %}{{ url_for('set_anzeigen', set_id=set.id) }}{% endblock %}
+
+{% block inhalt %}
+<span class="fach">{{ set.fach }}</span>
+<h1>{{ set.name }}</h1>
+
+{# "Karte 3 von 15" – Text wird von lernen.js gesetzt #}
+<p id="fortschritt" class="fortschritt"></p>
+
+{# Die Karte: zwei Seiten übereinander. lernen.js füllt den Text ein und
+   schaltet die Klasse "umgedreht" um → CSS dreht die Karte (siehe style.css) #}
+<div id="karte" class="lernkarte" title="Klicken zum Umdrehen">
+    <div class="innen">
+        <div class="seite vorne" id="vorne"></div>
+        <div class="seite hinten" id="hinten"></div>
+    </div>
+</div>
+
+<div class="aktionen mitte">
+    <button class="button" id="zurueck">← Zurück</button>
+    <button class="button" id="weiter">Weiter →</button>
+</div>
+
+{# Übergabe Python → JavaScript: |tojson macht aus der Python-Liste ein JS-Array #}
+<script>
+    const KARTEN = {{ karten|tojson }};
+</script>
+<script src="{{ url_for('static', filename='lernen.js') }}"></script>
+{% endblock %}

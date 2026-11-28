@@ -1,0 +1,91 @@
+{#
+=====================================================================
+ index.html – Startseite
+=====================================================================
+ Wird angezeigt von: index() in main.py  (URL: /)
+
+ Bekommt von main.py:
+   faecher       Liste von Dictionaries mit id, name, anzahl_sets, anzahl_karten,
+                 aktiv (True/False) und link (URL zum An-/Abwählen)
+   sets          Liste der Lernsets (id, name, fach, fach_id, anzahl)
+   filter_aktiv  True, wenn mindestens ein Fach ausgewählt ist
+
+ Führt weiter zu:
+   Fach-Button anklicken    → / ?fach=...           (index, gefiltert)
+   × am Fach                → Lösch-Fenster → POST /fach/<id>/loeschen
+   "+ Fach anlegen"         → Pop-up → POST /fach/neu
+   "+ Lernset anlegen"      → /set/neu
+   Kachel anklicken         → /set/<id>
+=====================================================================
+#}
+{% extends "base.html" %}
+
+{% block inhalt %}
+<h1>Meine Fächer</h1>
+
+{# ---------- Fächer-Leiste: "Alle" + ein Button pro Fach + "Fach anlegen" ---------- #}
+<div class="fach-liste">
+    {% if faecher %}
+        {# "Alle" ist hervorgehoben, solange kein Fach ausgewählt ist #}
+        <a href="{{ url_for('index') }}" class="fach {% if not filter_aktiv %}aktiv{% endif %}">Alle</a>
+        {% for f in faecher %}
+            <span class="fach-chip {% if f.aktiv %}aktiv{% endif %}">
+                {# f.link wurde in main.py berechnet: wählt dieses Fach an bzw. ab #}
+                <a href="{{ f.link }}">{{ f.name }}</a>
+                {# Lösch-Button: data-* Attribute werden von static/loeschen.js gelesen
+                   data-loeschen = wohin gesendet wird, data-titel/-warnung = Text im Fenster #}
+                <button type="button" title="Fach löschen"
+                        data-loeschen="{{ url_for('fach_loeschen', fach_id=f.id) }}"
+                        data-titel="Fach „{{ f.name }}“ löschen?"
+                        data-warnung="Achtung: Wenn du dieses Fach löschst, werden auch ALLE Lernsets und ALLE Karteikarten dieses Fachs gelöscht!{% if f.anzahl_sets %} Betroffen sind {{ f.anzahl_sets }} Lernset{{ '' if f.anzahl_sets == 1 else 's' }} mit insgesamt {{ f.anzahl_karten }} Karteikarte{{ '' if f.anzahl_karten == 1 else 'n' }}.{% else %} (Aktuell enthält das Fach keine Lernsets.){% endif %}">×</button>
+            </span>
+        {% endfor %}
+    {% endif %}
+    <button type="button" class="button klein-button" id="fach_oeffnen">+ Fach anlegen</button>
+</div>
+
+{# ---------- Pop-up "Neues Fach anlegen" ----------
+   Wird per JavaScript (unten) geöffnet. Absenden → POST /fach/neu → fach_neu() in main.py
+   Übergebenes Formularfeld: fach_name #}
+<dialog id="fach_dialog">
+    <form method="post" action="{{ url_for('fach_neu') }}" class="formular">
+        <h2>Neues Fach anlegen</h2>
+        <label for="fach_name">Name des Fachs</label>
+        <input type="text" id="fach_name" name="fach_name" placeholder="z. B. Französisch" required>
+        <div class="aktionen">
+            <button type="submit" class="button">Anlegen</button>
+            <button type="button" class="button grau" id="fach_abbrechen">Abbrechen</button>
+        </div>
+    </form>
+</dialog>
+
+{# ---------- Lernsets als Kacheln ---------- #}
+<h1>Meine Lernsets</h1>
+<p><a href="{{ url_for('set_neu') }}" class="button">+ Lernset anlegen</a></p>
+
+{% if sets %}
+    <div class="raster">
+    {% for s in sets %}
+        <a class="kachel" href="{{ url_for('set_anzeigen', set_id=s.id) }}">
+            <span class="fach">{{ s.fach }}</span>
+            <strong>{{ s.name }}</strong>
+            <span class="anzahl">{{ s.anzahl }} Karte{{ '' if s.anzahl == 1 else 'n' }}</span>
+        </a>
+    {% endfor %}
+    </div>
+{% elif filter_aktiv %}
+    <p>In den ausgewählten Fächern gibt es noch keine Lernsets.</p>
+{% else %}
+    <p>Noch keine Lernsets vorhanden. <a href="{{ url_for('set_neu') }}">Leg dein erstes Lernset an!</a></p>
+{% endif %}
+
+{# Script steht am Ende, damit alle Elemente schon existieren, wenn es läuft #}
+<script>
+    // Pop-up "Neues Fach anlegen" öffnen und schließen
+    const dialog = document.getElementById("fach_dialog");
+    document.getElementById("fach_oeffnen").addEventListener("click", () => dialog.showModal());
+    document.getElementById("fach_abbrechen").addEventListener("click", () => dialog.close());
+    // Klick auf den abgedunkelten Hintergrund schließt das Fenster
+    dialog.addEventListener("click", (e) => { if (e.target === dialog) dialog.close(); });
+</script>
+{% endblock %}

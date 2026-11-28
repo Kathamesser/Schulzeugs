@@ -1,0 +1,178 @@
+{#
+=====================================================================
+ set_formular.html – Formular für "Neues Lernset" UND "Lernset bearbeiten"
+=====================================================================
+ Wird angezeigt von:
+   set_neu()         in main.py  (URL: /set/neu)             → modus = "neu"
+   set_bearbeiten()  in main.py  (URL: /set/<id>/bearbeiten) → modus = "bearbeiten"
+
+ Bekommt von main.py:
+   modus     "neu" oder "bearbeiten" – steuert Überschrift, Buttons, Zurück-Pfeil
+   set       das Lernset (nur bei modus "bearbeiten")
+   faecher   alle Fächer für die Auswahlliste
+   eingaben  Dictionary zum Vorausfüllen:
+               set_name, fach_id (als Text oder "neu"), neues_fach,
+               karten = Liste von (vorderseite, rueckseite)
+             Ist leer ({}) bei einem neuen Lernset.
+
+ Absenden schickt per POST an DIESELBE URL (kein action-Attribut nötig).
+ Übergebene Formularfelder → werden in main.py von formular_auswerten() gelesen:
+   set_name      Name des Lernsets
+   fach_id       ID des Fachs oder "neu"
+   neues_fach    Name des neuen Fachs (nur bei "neu")
+   vorderseite   EIN Feld pro Karte (gleicher Name mehrfach → in Python eine Liste)
+   rueckseite    EIN Feld pro Karte
+=====================================================================
+#}
+{% extends "base.html" %}
+
+{% block titel %}{{ 'Neues Lernset' if modus == 'neu' else 'Lernset bearbeiten' }} – Vokabeltrainer{% endblock %}
+
+{# Zurück-Pfeil: beim Anlegen zur Startseite, beim Bearbeiten zur Lernset-Seite #}
+{% block zurueck %}{{ url_for('index') if modus == 'neu' else url_for('set_anzeigen', set_id=set.id) }}{% endblock %}
+
+{% block inhalt %}
+<h1>{{ 'Neues Lernset anlegen' if modus == 'neu' else 'Lernset bearbeiten' }}</h1>
+
+<form method="post" class="formular breit">
+    {# ---------- Name ---------- #}
+    <label for="set_name">Name des Lernsets</label>
+    <input type="text" id="set_name" name="set_name" placeholder="Set-Name..."
+           value="{{ eingaben.set_name or '' }}" required>
+
+    {# ---------- Fach-Auswahl ----------
+       Vorauswahl: Das Fach, dessen ID in eingaben.fach_id steht, bekommt "selected".
+       f.id ist eine Zahl, eingaben.fach_id ein Text → deshalb f.id|string zum Vergleichen #}
+    <label for="fach_id">Schulfach</label>
+    <select id="fach_id" name="fach_id" required>
+        <option value="" disabled {% if not eingaben.fach_id %}selected{% endif %}>bitte wählen...</option>
+        {% for f in faecher %}
+            <option value="{{ f.id }}" {% if eingaben.fach_id == f.id|string %}selected{% endif %}>{{ f.name }}</option>
+        {% endfor %}
+        <option value="neu" {% if eingaben.fach_id == 'neu' %}selected{% endif %}>+ Neues Fach anlegen …</option>
+    </select>
+
+    {# Nur sichtbar, wenn oben "+ Neues Fach anlegen" gewählt ist (siehe Script unten) #}
+    <div id="neues_fach_feld" {% if eingaben.fach_id != 'neu' %}hidden{% endif %}>
+        <label for="neues_fach">Name des neuen Fachs</label>
+        <input type="text" id="neues_fach" name="neues_fach" placeholder="z. B. Englisch"
+               value="{{ eingaben.neues_fach or '' }}">
+    </div>
+
+    {# ---------- Karteikarten ----------
+       Eine Zeile pro Karte. Gibt es noch keine Karten, wird eine leere Zeile angezeigt.
+       Weitere Zeilen fügt das Script unten hinzu (kopiert die erste Zeile). #}
+    <h2>Karteikarten</h2>
+    <p class="anzahl"></p>
+
+    <div id="karten_liste">
+        {% for v, r in (eingaben.karten or [('', '')]) %}
+        <div class="karte-zeile">
+            <textarea name="vorderseite" rows="3" placeholder="Vorderseite">{{ v }}</textarea>
+            <textarea name="rueckseite" rows="3" placeholder="Rückseite">{{ r }}</textarea>
+            <button type="button" class="klein zeile-entfernen" title="Karte entfernen">✕</button>
+        </div>
+        {% endfor %}
+    </div>
+    <button type="button" class="button grau" id="karte_hinzu">+ Weitere Karte</button>
+
+    {# ---------- Absenden ---------- #}
+    <div class="aktionen">
+        <button type="submit" class="button" id="speichern">
+            {{ 'Lernset erstellen' if modus == 'neu' else 'Änderungen speichern' }}</button>
+        {% if modus == 'bearbeiten' %}
+            <a class="button grau" href="{{ url_for('set_anzeigen', set_id=set.id) }}">Abbrechen</a>
+        {% endif %}
+    </div>
+</form>
+
+<script>
+    // =================================================================
+    //  1) Feld "Name des neuen Fachs" ein-/ausblenden
+    // =================================================================
+    const auswahl = document.getElementById("fach_id");
+    const feld = document.getElementById("neues_fach_feld");
+    const neuesFach = document.getElementById("neues_fach");
+    function fachFeldAktualisieren() {
+        feld.hidden = auswahl.value !== "neu";
+        neuesFach.required = auswahl.value === "neu";  // Pflichtfeld nur, wenn sichtbar
+    }
+    auswahl.addEventListener("change", fachFeldAktualisieren);
+    fachFeldAktualisieren();
+
+    // =================================================================
+    //  2) Karteikarten-Zeilen verwalten
+    // =================================================================
+    const liste = document.getElementById("karten_liste");
+    const speichern = document.getElementById("speichern");
+
+    // Speichern-Button ist erst klickbar, wenn mindestens eine Karte vollständig ist.
+    // (main.py prüft das zusätzlich – das hier ist nur für den User bequemer.)
+    function pruefen() {
+        const vollstaendig = [...liste.querySelectorAll(".karte-zeile")].some((zeile) => {
+            const [v, r] = zeile.querySelectorAll("textarea");
+            return v.value.trim() && r.value.trim();
+        });
+        speichern.disabled = !vollstaendig;
+        speichern.title = vollstaendig ? "" : "Erstelle zuerst mindestens eine Karteikarte";
+    }
+
+    // "+ Weitere Karte": erste Zeile kopieren, leeren und unten anhängen
+    document.getElementById("karte_hinzu").addEventListener("click", () => {
+        const neu = liste.querySelector(".karte-zeile").cloneNode(true);
+        neu.querySelectorAll("textarea").forEach((i) => { i.value = ""; i.style.height = ""; });
+        liste.appendChild(neu);
+        neu.querySelector("textarea").focus();
+        pruefen();
+    });
+
+    function zeileEntfernen(zeile) {
+        const zeilen = liste.querySelectorAll(".karte-zeile");
+        if (zeilen.length > 1) {
+            zeile.remove();
+        } else {
+            // Letzte Zeile bleibt stehen, wird nur geleert
+            zeile.querySelectorAll("textarea").forEach((i) => (i.value = ""));
+        }
+        pruefen();
+    }
+
+    // ✕-Button: Ein Listener für die ganze Liste fängt Klicks auf ALLE ✕-Buttons ab,
+    // auch auf die, die erst später mit "+ Weitere Karte" dazukommen.
+    liste.addEventListener("click", (e) => {
+        if (!e.target.classList.contains("zeile-entfernen")) return;
+        const zeile = e.target.closest(".karte-zeile");
+        const [v, r] = [...zeile.querySelectorAll("textarea")].map((i) => i.value.trim());
+
+        // Leere Zeilen ohne Nachfrage entfernen
+        if (!v && !r) {
+            zeileEntfernen(zeile);
+            return;
+        }
+        // Sonst erst nachfragen – loeschenBestaetigen() kommt aus static/loeschen.js.
+        // Die Karte wird nur im Formular entfernt; gespeichert wird erst beim Absenden.
+        const kurz = (t) => (t.length > 30 ? t.slice(0, 30).trim() + "…" : t) || "…";  // lange Texte abkürzen
+        loeschenBestaetigen(
+            `Karteikarte „${kurz(v)} – ${kurz(r)}“ löschen?`,
+            {% if modus == 'bearbeiten' %}"Karteikarte wirklich löschen?"{% else %}""{% endif %},
+            () => zeileEntfernen(zeile),  // wird nur aufgerufen, wenn der User "Löschen" klickt
+        );
+    });
+
+    // =================================================================
+    //  3) Textfelder wachsen mit, wenn man mehr Text eingibt
+    // =================================================================
+    function hoeheAnpassen(feld) {
+        feld.style.height = "auto";
+        feld.style.height = feld.scrollHeight + 2 + "px";
+    }
+    liste.addEventListener("input", (e) => {
+        if (e.target.tagName === "TEXTAREA") hoeheAnpassen(e.target);
+        pruefen();
+    });
+
+    // Beim Laden der Seite (z. B. beim Bearbeiten mit langen Texten) einmal alles anpassen
+    liste.querySelectorAll("textarea").forEach(hoeheAnpassen);
+    pruefen();
+</script>
+{% endblock %}

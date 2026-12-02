@@ -96,6 +96,40 @@ main.breit { max-width: 1280px; }
 /* Trennlinie zwischen den Hälften */
 .haelfte.noten { border-left: 1px solid var(--rand); padding-left: 40px; }
 
+/* Jede Hälfte scrollt für sich (nur auf breiten Bildschirmen, siehe @media unten):
+   Die Heftseite ist genau so hoch wie das Fenster, die Seite selbst scrollt nicht mehr.
+   Ist eine Hälfte länger, bekommt NUR sie einen Scrollbalken. */
+@media (min-width: 901px) {
+    main.breit {
+        display: flex;
+        flex-direction: column;
+        height: calc(100vh - 64px);   /* 64px = Abstand oben + unten (margin von main) */
+    }
+    main.breit .startseite {
+        flex: 1;          /* nimmt den Rest der Höhe ein (unter evtl. Meldungen) */
+        min-height: 0;    /* nötig, damit die Hälften schrumpfen und scrollen können */
+    }
+    .haelfte {
+        overflow-y: auto;
+        /* etwas Platz, damit Schatten/Hover-Effekte und der Scrollbalken nicht abgeschnitten werden */
+        padding: 4px 14px 16px 4px;
+        margin: -4px 0 0 -4px;
+    }
+    .haelfte.noten { padding-left: 40px; }
+    /* Die Seite als Ganzes darf auf der Startseite gar nicht scrollen – sonst bewegt sie sich ein
+       Stück, wenn man in einer Hälfte scrollt, die nichts zu scrollen hat (das Scrollen wird dann
+       an die Seite "weitergereicht"). :has(...) = "body, der eine main.breit enthält" */
+    html:has(main.breit),
+    body:has(main.breit) { overflow: hidden; overscroll-behavior: none; }
+    /* Am Ende einer Hälfte nicht weiterreichen und nicht nachfedern */
+    .haelfte { overscroll-behavior: none; }
+
+    /* Scrollbalken ausblenden – Scrollen per Mausrad/Touchpad funktioniert trotzdem.
+       scrollbar-width: Firefox, Chrome, Edge · ::-webkit-scrollbar: ältere Chrome/Safari */
+    .haelfte { scrollbar-width: none; }
+    .haelfte::-webkit-scrollbar { display: none; }
+}
+
 /* ---------- Notenverwaltung ---------- */
 .gesamtnote {
     display: flex;

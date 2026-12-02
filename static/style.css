@@ -58,30 +58,10 @@ h2 { font-size: 1.4rem; }
 
 a { color: var(--rosa-dunkel); }
 
-/* ---------- Kopfleiste ---------- */
-header {
-    display: flex;
-    gap: 16px;
-    align-items: center;
-    padding: 14px 24px 14px 46px;
-    background: rgba(251, 247, 244, .85);
-    backdrop-filter: blur(3px);
-    border-bottom: 1px solid var(--rand);
-}
-
-/* Logo wie der Titelkasten auf dem Cover */
-.logo {
-    padding: 6px 22px;
-    background: var(--rosa);
-    color: white;
-    font-family: var(--schrift-titel);
-    font-size: 1.6rem;
-    letter-spacing: .03em;
-    text-decoration: none;
-}
-
+/* ---------- Zurück-Pfeil (oben links auf der Heftseite) ---------- */
 .zurueck {
     display: flex;
+    margin: -12px 0 4px -12px;
     align-items: center;
     justify-content: center;
     width: 38px;
@@ -102,6 +82,106 @@ main {
     background: var(--creme);
     box-shadow: var(--schatten);
 }
+
+/* Startseite: breitere Heftseite für die zwei Hälften */
+main.breit { max-width: 1280px; }
+
+/* ---------- Startseite: zwei Hälften ---------- */
+.startseite {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 40px;
+}
+.haelfte { min-width: 0; }  /* verhindert, dass lange Inhalte die Spalte sprengen */
+/* Trennlinie zwischen den Hälften */
+.haelfte.noten { border-left: 1px solid var(--rand); padding-left: 40px; }
+
+/* ---------- Notenverwaltung ---------- */
+.gesamtnote {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 18px 24px;
+    margin: 12px 0 24px;
+    background: var(--rosa);
+    color: white;
+    box-shadow: var(--schatten);
+}
+.gesamtnote span { font-family: var(--schrift-titel); font-size: 1.3rem; }
+.gesamtnote strong { font-family: var(--schrift-titel); font-size: 2.2rem; font-weight: 600; }
+
+.noten-liste { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.noten-liste a {
+    position: relative;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 14px 18px 14px 28px;
+    background: white;
+    border: 1px solid var(--rand);
+    color: inherit;
+    text-decoration: none;
+    transition: transform .2s, box-shadow .2s;
+}
+.noten-liste a:hover { transform: translateY(-2px); box-shadow: var(--schatten); }
+/* kleiner Buchrücken wie bei den Lernset-Kacheln */
+.noten-liste a::before {
+    content: "";
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 8px;
+    background: var(--rosa);
+}
+.noten-liste span { font-family: var(--schrift-titel); font-size: 1.15rem; }
+.noten-liste strong { font-family: var(--schrift-titel); font-size: 1.4rem; font-weight: 600; color: var(--rosa-dunkel); }
+
+/* Notenseite eines Fachs */
+.gesamtnote.fach-schnitt { max-width: 420px; }
+.noten-tabelle td { white-space: normal; vertical-align: middle; }
+.noten-tabelle .wert { width: 1%; font-family: var(--schrift-titel); font-size: 1.2rem; font-weight: 600; }
+
+/* Kleines rundes "i" mit Hinweistext beim Drüberfahren (Text steht im Attribut data-tipp) */
+.info {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 17px;
+    height: 17px;
+    margin-left: 4px;
+    border: 1px solid var(--rosa-dunkel);
+    border-radius: 50%;
+    font-family: var(--schrift-text);
+    font-size: .75rem;
+    font-style: italic;
+    cursor: help;
+    vertical-align: middle;
+}
+.info::after {
+    content: attr(data-tipp);
+    position: absolute;
+    top: calc(100% + 8px);
+    left: 50%;
+    transform: translateX(-50%);
+    width: max-content;
+    max-width: 240px;
+    padding: 8px 12px;
+    background: var(--text);
+    color: white;
+    font-family: var(--schrift-text);
+    font-size: .85rem;
+    font-style: normal;
+    line-height: 1.4;
+    box-shadow: var(--schatten);
+    opacity: 0;
+    pointer-events: none;   /* unsichtbarer Hinweis soll keine Klicks abfangen */
+    transition: opacity .15s;
+    z-index: 5;
+}
+.info:hover::after,
+.info:focus::after { opacity: 1; }
+.noten-tabelle td.notiz { white-space: pre-wrap; color: var(--text-leise); font-size: .95rem; }
+.noten-tabelle .loeschen-spalte { width: 1%; text-align: right; }
 
 /* ---------- Buttons ---------- */
 .button {
@@ -180,6 +260,52 @@ main {
 .fach-chip.aktiv { background: var(--rosa); }
 .fach-chip.aktiv a, .fach-chip.aktiv button { color: white; }
 
+/* ---------- Suchleiste mit Vorschlägen ---------- */
+.suche { position: relative; margin: 0 0 16px; }
+.suche input { padding-left: 36px; }
+/* Lupe als Zeichen vor dem Text */
+.suche::before {
+    content: "⌕";
+    position: absolute;
+    left: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--text-leise);
+    font-size: 1.2rem;
+    pointer-events: none;
+}
+.vorschlaege {
+    position: absolute;
+    top: calc(100% + 4px);
+    left: 0;
+    right: 0;
+    z-index: 20;
+    margin: 0;
+    padding: 4px 0;
+    list-style: none;
+    background: white;
+    border: 1px solid var(--rand);
+    box-shadow: var(--schatten);
+    max-height: 360px;
+    overflow-y: auto;
+}
+.vorschlaege[hidden] { display: none; }
+.vorschlaege a {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 8px 14px;
+    color: inherit;
+    text-decoration: none;
+}
+.vorschlaege a:hover,
+.vorschlaege a.markiert { background: var(--rosa-zart); }
+.vorschlaege .kopf { display: flex; gap: 8px; align-items: center; }
+.vorschlaege strong { font-family: var(--schrift-titel); font-weight: 600; }
+.vorschlaege .karte { color: var(--text-leise); font-size: .9rem; }
+.vorschlaege mark { background: var(--rosa-hell); color: inherit; padding: 0 1px; }
+.vorschlaege .leer { padding: 8px 14px; color: var(--text-leise); font-style: italic; }
+
 /* ---------- Lernset-Kacheln ---------- */
 .raster { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 18px; }
 .kachel {
@@ -234,13 +360,64 @@ input:focus, select:focus, textarea:focus {
 ::placeholder { color: #c7adb3; }
 textarea { resize: vertical; min-height: 4.5em; line-height: 1.5; overflow: hidden; }
 
-#neues_fach_feld { display: flex; flex-direction: column; gap: 8px; }
-#neues_fach_feld[hidden] { display: none; }
+/* Fach-Auswahl und Button "+ Neues Fach" nebeneinander */
+.fach-zeile { display: flex; gap: 8px; }
+.fach-zeile select { flex: 1; min-width: 0; }
+.fach-zeile .button { white-space: nowrap; }
+
 
 #karten_liste { display: flex; flex-direction: column; gap: 10px; }
 .karte-zeile { display: flex; gap: 8px; align-items: flex-start; }
 .karte-zeile textarea { flex: 1; min-width: 0; }
 .karte-zeile .zeile-entfernen { padding-top: 10px; }
+
+/* Griff ⠿ zum Verschieben einer Karte (Drag & Drop, siehe lernset.html) */
+.ziehgriff {
+    padding: 8px 2px 0;
+    color: var(--text-leise);
+    font-size: 1.2rem;
+    line-height: 1;
+    cursor: grab;
+    user-select: none;
+    touch-action: none;   /* auf dem Handy: Ziehen verschiebt die Karte statt die Seite zu scrollen */
+}
+.ziehgriff:hover { color: var(--rosa-dunkel); }
+
+/* Liste als Bezugspunkt: offsetTop der Zeilen wird relativ zur Liste gemessen (lernset.html) */
+#karten_liste { position: relative; }
+.karte-zeile { position: relative; border-radius: 3px; }
+
+/* Während gezogen wird: kein Text-Markieren, überall die "greifende Hand" */
+.ziehen-aktiv { user-select: none; cursor: grabbing; }
+.ziehen-aktiv .ziehgriff { cursor: grabbing; }
+
+/* Die gezogene Karte "schwebt" über den anderen: Papierkarte mit Schatten */
+.karte-zeile.wird-gezogen {
+    z-index: 10;
+    background: var(--creme);
+    box-shadow: 0 10px 28px rgba(120, 60, 75, .25), 0 0 0 6px var(--creme);
+}
+.karte-zeile.wird-gezogen textarea { border-color: var(--rosa); }
+.karte-zeile.wird-gezogen .ziehgriff { color: var(--rosa-dunkel); }
+
+/* Gestrichelte Lücke am Zielplatz. Ein eigenes Element (wird von lernset.html erzeugt),
+   das immer dort liegt, wo die gezogene Karte beim Loslassen landen wird. */
+.ziel-luecke {
+    position: absolute;
+    left: -4px;
+    right: -4px;
+    border: 2px dashed var(--rosa);
+    border-radius: 4px;
+    background: var(--rosa-zart);
+    pointer-events: none;
+    transition: top .22s ease, height .22s ease, opacity .2s;
+}
+.ziel-luecke.weg { opacity: 0; }
+
+/* Wer Animationen im Betriebssystem abgeschaltet hat, bekommt sie hier auch nicht */
+@media (prefers-reduced-motion: reduce) {
+    .karte-zeile, .ziel-luecke { transition: none !important; }
+}
 
 .aktionen { display: flex; gap: 10px; margin: 16px 0; flex-wrap: wrap; }
 .aktionen form { margin: 0; }
@@ -309,10 +486,19 @@ dialog .formular button { margin-top: 0; }
 /* Rückseite: Altrosa wie das Cover */
 .hinten { background: var(--rosa); color: white; border-color: var(--rosa); transform: rotateY(180deg); }
 
+/* ---------- Mittlere Bildschirme: Hälften untereinander ---------- */
+@media (max-width: 900px) {
+    .startseite { grid-template-columns: 1fr; }
+    .haelfte.noten { border-left: none; padding-left: 0; border-top: 1px solid var(--rand); padding-top: 24px; }
+}
+
 /* ---------- Kleine Bildschirme ---------- */
 @media (max-width: 600px) {
     body::before { width: 10px; }
-    header { padding-left: 24px; }
     main { margin: 16px 12px 16px 22px; padding: 20px 18px; }
-    .logo { font-size: 1.3rem; padding: 4px 14px; }
 }
+
+/* Auswahllisten, in denen noch der Platzhalter ("Bitte auswählen", value="") gewählt ist:
+   blass anzeigen wie den placeholder eines Textfelds. Die Einträge in der aufgeklappten Liste bleiben normal. */
+select:has(option[value=""]:checked) { color: #c7adb3; }
+select option { color: var(--text); }

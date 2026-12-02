@@ -1,0 +1,31 @@
+{#
+=====================================================================
+ fach_dialog.html – Pop-up "Neues Fach anlegen"
+=====================================================================
+ Kein eigenes Template, sondern ein Baustein: wird mit
+     {% include "fach_dialog.html" %}
+ in andere Seiten eingefügt, damit überall DASSELBE Fenster erscheint.
+
+ Eingebunden in:
+   index.html    Absenden → POST /fach/neu → fach_neu() in main.py (Fach wird sofort angelegt)
+   lernset.html  Absenden wird per JavaScript abgefangen: das Fach wird nur in der
+                 Auswahlliste vorgemerkt und erst beim Speichern des Lernsets angelegt
+                 (sonst gingen die schon eingetippten Karteikarten verloren)
+
+ Öffnen/Schließen macht das Script der jeweiligen Seite.
+ Wichtig: NICHT innerhalb eines anderen <form> einbinden (Formulare dürfen nicht verschachtelt sein).
+
+ Übergebenes Formularfeld: fach_name
+=====================================================================
+#}
+<dialog id="fach_dialog">
+    <form method="post" action="{{ url_for('fach_neu') }}" class="formular" id="fach_dialog_form">
+        <h2>Neues Fach anlegen</h2>
+        <label for="fach_name">Name des Fachs</label>
+        <input type="text" id="fach_name" name="fach_name" placeholder="z. B. Französisch" required>
+        <div class="aktionen">
+            <button type="submit" class="button">Anlegen</button>
+            <button type="button" class="button grau" id="fach_abbrechen">Abbrechen</button>
+        </div>
+    </form>
+</dialog>

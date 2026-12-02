@@ -3,13 +3,14 @@
  base.html – Grundgerüst für ALLE Seiten
 =====================================================================
  Die anderen Templates beginnen mit {% extends "base.html" %} und füllen
- nur die Blöcke aus. Alles andere (Kopfleiste, Meldungen, Lösch-Fenster)
+ nur die Blöcke aus. Alles andere (Zurück-Pfeil, Meldungen, Lösch-Fenster)
  kommt automatisch von hier.
 
  Blöcke, die eine Unterseite füllen kann:
    titel    → Text im Browser-Tab
    zurueck  → URL für den Zurück-Pfeil (leer lassen = kein Pfeil, z. B. Startseite)
    inhalt   → der eigentliche Seiteninhalt
+   main_klasse → CSS-Klasse für <main>, z. B. "breit" für die Startseite (leer = normal)
 
  Meldungen: Was in main.py mit flash("...") gesendet wird, erscheint hier
  einmalig oben auf der nächsten Seite.
@@ -29,18 +30,15 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body>
-    {# ---------- Kopfleiste ---------- #}
-    <header>
-        {# Jede Unterseite legt im Block "zurueck" fest, wohin der Pfeil führt.
+    <main class="{% block main_klasse %}{% endblock %}">
+        {# ---------- Zurück-Pfeil ----------
+           Jede Unterseite legt im Block "zurueck" fest, wohin der Pfeil führt.
            Der Block wird hier in die Variable zurueck_url "eingefangen". #}
         {% set zurueck_url %}{% block zurueck %}{% endblock %}{% endset %}
         {% if zurueck_url %}
             <a href="{{ zurueck_url }}" class="zurueck" title="Zurück">←</a>
         {% endif %}
-        <a href="{{ url_for('index') }}" class="logo">vokabeltrainer</a>
-    </header>
 
-    <main>
         {# ---------- Meldungen aus flash() ---------- #}
         {% with nachrichten = get_flashed_messages() %}
             {% for n in nachrichten %}

@@ -1,0 +1,78 @@
+{#
+=====================================================================
+ noten.html – alle Noten eines Fachs
+=====================================================================
+ Wird angezeigt von: fach_noten() in main.py  (URL: /fach/<id>/noten)
+
+ Bekommt von main.py:
+   fach        das Fach: fach.id, fach.name
+   noten       Liste der Noten: n.id, n.art ("schulaufgabe"/"kurzarbeit"), n.wert (1–6), n.notiz (oder None)
+   schnitt     gewichteter Durchschnitt des Fachs (None = noch keine Noten)
+   arten_text  {"schulaufgabe": "Schulaufgabe", "kurzarbeit": "Kurzarbeit"}
+   faecher     alle Fächer (für die Fach-Auswahl im Fenster "Note eintragen")
+
+ Führt weiter zu:
+   ← Pfeil          → /                              (Startseite)
+   "+ Note eintragen" → Fenster (note_dialog.html) → POST /note/neu  (mit zurueck=fach → danach wieder hierher)
+   × an einer Note  → Lösch-Fenster → POST /note/<id>/loeschen
+=====================================================================
+#}
+{% extends "base.html" %}
+
+{% block titel %}Noten {{ fach.name }} – Vokabeltrainer{% endblock %}
+
+{% block zurueck %}{{ url_for('index') }}{% endblock %}
+
+{% block inhalt %}
+<h1>Noten in {{ fach.name }}</h1>
+
+{# Durchschnitt des Fachs: Schulaufgaben zählen doppelt, Kurzarbeiten einfach #}
+<div class="gesamtnote fach-schnitt">
+    <span>Durchschnitt</span>
+    <strong>{{ schnitt|note }}</strong>
+</div>
+
+{# ---------- Neue Note eintragen ----------
+   Derselbe Button und dasselbe Fenster wie auf der Startseite (note_dialog.html).
+   Unterschied: dieses Fach ist vorausgewählt, und danach geht es hierher zurück. #}
+<p><button type="button" class="button" id="note_oeffnen">+ Note eintragen</button></p>
+{% with note_fach_id = fach.id, note_zurueck = "fach" %}
+    {% include "note_dialog.html" %}
+{% endwith %}
+
+{# ---------- Alle Noten des Fachs ---------- #}
+<h2>Eingetragene Noten ({{ noten|length }})</h2>
+{% if noten %}
+    <table class="noten-tabelle">
+        <thead>
+            <tr>
+                <th>Note</th>
+                {# "i" neben "Art": zeigt beim Drüberfahren mit der Maus die Gewichtung an.
+                   Der Text steht in data-tipp und wird per CSS (.info::after) eingeblendet.
+                   tabindex="0": auch per Tastatur (Tab-Taste) erreichbar. #}
+                <th>Art <span class="info" tabindex="0"
+                              data-tipp="Schulaufgaben zählen doppelt, Kurzarbeiten einfach.">i</span></th>
+                <th>Notiz</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+        {% for n in noten %}
+            <tr>
+                <td class="wert">{{ n.wert }}</td>
+                <td>{{ arten_text[n.art] }}</td>
+                <td class="notiz">{{ n.notiz or "" }}</td>
+                <td class="loeschen-spalte">
+                    {# Lösch-Button: öffnet das gemeinsame Lösch-Fenster (static/loeschen.js) #}
+                    <button type="button" class="klein" title="Note löschen"
+                            data-loeschen="{{ url_for('note_loeschen', note_id=n.id) }}"
+                            data-titel="{{ arten_text[n.art] }} mit Note {{ n.wert }} löschen?">✕</button>
+                </td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+{% else %}
+    <p>In diesem Fach sind noch keine Noten eingetragen.</p>
+{% endif %}
+{% endblock %}

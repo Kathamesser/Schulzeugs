@@ -13,7 +13,8 @@
  blättern – alles im Browser, ohne den Server erneut zu fragen.
 
  Führt weiter zu:
-   ← Pfeil   → /set/<id>   (zurück zum Lernset)
+   ← Pfeil           → /set/<id>   (zurück zum Lernset)
+   "Lernen beenden"  → /           (Startseite)
 =====================================================================
 #}
 {% extends "base.html" %}
@@ -41,6 +42,11 @@
 <div class="aktionen mitte">
     <button class="button" id="zurueck">← Zurück</button>
     <button class="button" id="weiter">Weiter →</button>
+</div>
+
+{# Lernen beenden → zurück zur Startseite (normaler Link, kein JavaScript nötig) #}
+<div class="aktionen mitte">
+    <a class="button grau" href="{{ url_for('index') }}">Lernen beenden</a>
 </div>
 
 {# Übergabe Python → JavaScript: |tojson macht aus der Python-Liste ein JS-Array #}

@@ -9,6 +9,13 @@
                  aktiv (True/False) und link (URL zum An-/Abwählen)
    sets          Liste der Lernsets (id, name, fach, fach_id, anzahl)
    filter_aktiv  True, wenn mindestens ein Fach ausgewählt ist
+   gesamtnote    Durchschnitt aller Fachnoten (None = noch keine Noten → „–“)
+   faecher[].note  gewichteter Durchschnitt des Fachs (None → „–“)
+   Anzeige mit dem Filter |note (main.py): 2 Nachkommastellen, Komma statt Punkt
+
+ Aufbau: zwei Hälften nebeneinander
+   links   Vokabeltrainer (Fächer-Leiste + Lernsets)
+   rechts  Notenverwaltung (Gesamtnote oben, darunter jedes Fach mit seiner Note)
 
  Führt weiter zu:
    Fach-Button anklicken    → / ?fach=...           (index, gefiltert)
@@ -16,11 +23,21 @@
    "+ Fach anlegen"         → Pop-up → POST /fach/neu
    "+ Lernset anlegen"      → /set/neu
    Kachel anklicken         → /set/<id>
+   "+ Note eintragen"       → Pop-up → POST /note/neu
+   Fach in der Notenliste   → /fach/<id>/noten
+   Suchleiste               → static/suche.js holt Vorschläge von /suche?q=... → Klick → /set/<id>
 =====================================================================
 #}
 {% extends "base.html" %}
 
+{# Startseite braucht mehr Platz als die anderen Seiten → breitere Heftseite #}
+{% block main_klasse %}breit{% endblock %}
+
 {% block inhalt %}
+<div class="startseite">
+
+{# =================== LINKE HÄLFTE: Vokabeltrainer =================== #}
+<section class="haelfte">
 <h1>Meine Fächer</h1>
 
 {# ---------- Fächer-Leiste: "Alle" + ein Button pro Fach + "Fach anlegen" ---------- #}
@@ -37,7 +54,7 @@
                 <button type="button" title="Fach löschen"
                         data-loeschen="{{ url_for('fach_loeschen', fach_id=f.id) }}"
                         data-titel="Fach „{{ f.name }}“ löschen?"
-                        data-warnung="Achtung: Wenn du dieses Fach löschst, werden auch ALLE Lernsets und ALLE Karteikarten dieses Fachs gelöscht!{% if f.anzahl_sets %} Betroffen sind {{ f.anzahl_sets }} Lernset{{ '' if f.anzahl_sets == 1 else 's' }} mit insgesamt {{ f.anzahl_karten }} Karteikarte{{ '' if f.anzahl_karten == 1 else 'n' }}.{% else %} (Aktuell enthält das Fach keine Lernsets.){% endif %}">×</button>
+                        data-warnung="Achtung: Wenn du dieses Fach löschst, werden auch ALLE Lernsets, ALLE Karteikarten und ALLE Noten dieses Fachs gelöscht!{% if f.anzahl_noten %} Es sind {{ f.anzahl_noten }} Note{{ '' if f.anzahl_noten == 1 else 'n' }} eingetragen.{% endif %}{% if f.anzahl_sets %} Betroffen sind {{ f.anzahl_sets }} Lernset{{ '' if f.anzahl_sets == 1 else 's' }} mit insgesamt {{ f.anzahl_karten }} Karteikarte{{ '' if f.anzahl_karten == 1 else 'n' }}.{% else %} (Aktuell enthält das Fach keine Lernsets.){% endif %}">×</button>
             </span>
         {% endfor %}
     {% endif %}
@@ -45,22 +62,23 @@
 </div>
 
 {# ---------- Pop-up "Neues Fach anlegen" ----------
-   Wird per JavaScript (unten) geöffnet. Absenden → POST /fach/neu → fach_neu() in main.py
-   Übergebenes Formularfeld: fach_name #}
-<dialog id="fach_dialog">
-    <form method="post" action="{{ url_for('fach_neu') }}" class="formular">
-        <h2>Neues Fach anlegen</h2>
-        <label for="fach_name">Name des Fachs</label>
-        <input type="text" id="fach_name" name="fach_name" placeholder="z. B. Französisch" required>
-        <div class="aktionen">
-            <button type="submit" class="button">Anlegen</button>
-            <button type="button" class="button grau" id="fach_abbrechen">Abbrechen</button>
-        </div>
-    </form>
-</dialog>
+   Steht in fach_dialog.html (wird auch in lernset.html benutzt).
+   Wird per JavaScript (unten) geöffnet. Absenden → POST /fach/neu → fach_neu() in main.py #}
+{% include "fach_dialog.html" %}
 
 {# ---------- Lernsets als Kacheln ---------- #}
 <h1>Meine Lernsets</h1>
+
+{# ---------- Suchleiste ----------
+   Beim Tippen holt static/suche.js passende Lernsets von /suche?q=... (suche() in main.py)
+   und zeigt sie in der Liste #suche_vorschlaege darunter an. #}
+<div class="suche">
+    <input type="search" id="suche_feld" placeholder="Lernset oder Karteikarte suchen …"
+           autocomplete="off" aria-label="Lernsets durchsuchen"
+           data-url="{{ url_for('suche') }}">
+    <ul id="suche_vorschlaege" class="vorschlaege" hidden></ul>
+</div>
+
 <p><a href="{{ url_for('set_neu') }}" class="button">+ Lernset anlegen</a></p>
 
 {% if sets %}
@@ -78,6 +96,42 @@
 {% else %}
     <p>Noch keine Lernsets vorhanden. <a href="{{ url_for('set_neu') }}">Leg dein erstes Lernset an!</a></p>
 {% endif %}
+</section>
+
+{# =================== RECHTE HÄLFTE: Notenverwaltung =================== #}
+<section class="haelfte noten">
+    <h1>Meine Noten</h1>
+
+    {# Gesamtnote über alle Fächer – solange es keine Noten gibt, steht „–“ da #}
+    <div class="gesamtnote">
+        <span>Gesamtnote</span>
+        <strong>{{ gesamtnote|note }}</strong>
+    </div>
+
+    {# Jedes angelegte Fach untereinander, rechts die Note des Fachs #}
+    {% if faecher %}
+        <p><button type="button" class="button" id="note_oeffnen">+ Note eintragen</button></p>
+        <ul class="noten-liste">
+        {% for f in faecher %}
+            <li>
+                {# Klick auf das Fach → alle Noten dieses Fachs ansehen/löschen #}
+                <a href="{{ url_for('fach_noten', fach_id=f.id) }}">
+                    <span>{{ f.name }}</span>
+                    <strong>{{ f.note|note }}</strong>
+                </a>
+            </li>
+        {% endfor %}
+        </ul>
+
+        {# ---------- Fenster "Note eintragen" ----------
+           Steht in note_dialog.html (wird auch in noten.html benutzt), samt Script zum Öffnen. #}
+        {% include "note_dialog.html" %}
+    {% else %}
+        <p>Noch keine Fächer vorhanden. Leg links ein Fach an, dann erscheint es hier.</p>
+    {% endif %}
+</section>
+
+</div>
 
 {# Script steht am Ende, damit alle Elemente schon existieren, wenn es läuft #}
 <script>
@@ -88,4 +142,5 @@
     // Klick auf den abgedunkelten Hintergrund schließt das Fenster
     dialog.addEventListener("click", (e) => { if (e.target === dialog) dialog.close(); });
 </script>
+<script src="{{ url_for('static', filename='suche.js') }}"></script>
 {% endblock %}

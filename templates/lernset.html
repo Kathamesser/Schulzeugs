@@ -1,6 +1,6 @@
 {#
 =====================================================================
- set_formular.html – Formular für "Neues Lernset" UND "Lernset bearbeiten"
+ lernset.html ist das Formular für "Neues Lernset" UND "Lernset bearbeiten"
 =====================================================================
  Wird angezeigt von:
    set_neu()         in main.py  (URL: /set/neu)             → modus = "neu"
@@ -19,7 +19,8 @@
  Übergebene Formularfelder → werden in main.py von formular_auswerten() gelesen:
    set_name      Name des Lernsets
    fach_id       ID des Fachs oder "neu"
-   neues_fach    Name des neuen Fachs (nur bei "neu")
+   neues_fach    Name des neuen Fachs (nur bei "neu") – verstecktes Feld, gefüllt vom
+                 Pop-up "Neues Fach anlegen" (fach_dialog.html)
    vorderseite   EIN Feld pro Karte (gleicher Name mehrfach → in Python eine Liste)
    rueckseite    EIN Feld pro Karte
 =====================================================================
@@ -44,30 +45,37 @@
        Vorauswahl: Das Fach, dessen ID in eingaben.fach_id steht, bekommt "selected".
        f.id ist eine Zahl, eingaben.fach_id ein Text → deshalb f.id|string zum Vergleichen #}
     <label for="fach_id">Schulfach</label>
+    {# Auswahlliste und daneben der Button "+ Neues Fach" (beide in einer Zeile) #}
+    <div class="fach-zeile">
     <select id="fach_id" name="fach_id" required>
         <option value="" disabled {% if not eingaben.fach_id %}selected{% endif %}>bitte wählen...</option>
         {% for f in faecher %}
             <option value="{{ f.id }}" {% if eingaben.fach_id == f.id|string %}selected{% endif %}>{{ f.name }}</option>
         {% endfor %}
-        <option value="neu" {% if eingaben.fach_id == 'neu' %}selected{% endif %}>+ Neues Fach anlegen …</option>
+        {# Ein im Pop-up neu angelegtes Fach (noch nicht gespeichert) steht mit value="neu" in der Liste.
+           Hier nur nötig, wenn die Seite nach einem Fehler neu angezeigt wird – sonst fügt es das Script ein. #}
+        {% if eingaben.fach_id == 'neu' and eingaben.neues_fach %}
+            <option value="neu" selected>{{ eingaben.neues_fach }}</option>
+        {% endif %}
     </select>
-
-    {# Nur sichtbar, wenn oben "+ Neues Fach anlegen" gewählt ist (siehe Script unten) #}
-    <div id="neues_fach_feld" {% if eingaben.fach_id != 'neu' %}hidden{% endif %}>
-        <label for="neues_fach">Name des neuen Fachs</label>
-        <input type="text" id="neues_fach" name="neues_fach" placeholder="z. B. Englisch"
-               value="{{ eingaben.neues_fach or '' }}">
+    {# Öffnet dasselbe Pop-up wie auf der Startseite (siehe Script unten) #}
+    <button type="button" class="button grau" id="fach_oeffnen">+ Neues Fach</button>
     </div>
+    {# Name des neuen Fachs – wird vom Pop-up gefüllt, main.py legt das Fach beim Speichern an #}
+    <input type="hidden" id="neues_fach" name="neues_fach" value="{{ eingaben.neues_fach or '' }}">
 
     {# ---------- Karteikarten ----------
        Eine Zeile pro Karte. Gibt es noch keine Karten, wird eine leere Zeile angezeigt.
-       Weitere Zeilen fügt das Script unten hinzu (kopiert die erste Zeile). #}
+       Weitere Zeilen fügt das Script unten hinzu (kopiert die erste Zeile).
+       Reihenfolge: Die Karten werden in der Reihenfolge gespeichert, in der sie hier stehen.
+       Über den Griff ⠿ lässt sich eine Karte (Vorder- + Rückseite zusammen) verschieben. #}
     <h2>Karteikarten</h2>
     <p class="anzahl"></p>
 
     <div id="karten_liste">
         {% for v, r in (eingaben.karten or [('', '')]) %}
         <div class="karte-zeile">
+            <span class="ziehgriff" title="Ziehen, um die Karte zu verschieben">⠿</span>
             <textarea name="vorderseite" rows="3" placeholder="Vorderseite">{{ v }}</textarea>
             <textarea name="rueckseite" rows="3" placeholder="Rückseite">{{ r }}</textarea>
             <button type="button" class="klein zeile-entfernen" title="Karte entfernen">✕</button>
@@ -86,19 +94,51 @@
     </div>
 </form>
 
+{# Pop-up "Neues Fach anlegen" – AUSSERHALB des Lernset-Formulars, weil Formulare nicht verschachtelt sein dürfen #}
+{% include "fach_dialog.html" %}
+
 <script>
     // =================================================================
-    //  1) Feld "Name des neuen Fachs" ein-/ausblenden
+    //  1) Pop-up "Neues Fach anlegen" (aus fach_dialog.html)
     // =================================================================
-    const auswahl = document.getElementById("fach_id");
-    const feld = document.getElementById("neues_fach_feld");
-    const neuesFach = document.getElementById("neues_fach");
-    function fachFeldAktualisieren() {
-        feld.hidden = auswahl.value !== "neu";
-        neuesFach.required = auswahl.value === "neu";  // Pflichtfeld nur, wenn sichtbar
-    }
-    auswahl.addEventListener("change", fachFeldAktualisieren);
-    fachFeldAktualisieren();
+    const auswahl = document.getElementById("fach_id");        // Fach-Auswahlliste
+    const neuesFach = document.getElementById("neues_fach");   // verstecktes Feld
+    const fachDialog = document.getElementById("fach_dialog");
+    const fachName = document.getElementById("fach_name");     // Textfeld im Pop-up
+
+    document.getElementById("fach_oeffnen").addEventListener("click", () => {
+        fachName.value = "";
+        fachDialog.showModal();
+    });
+    document.getElementById("fach_abbrechen").addEventListener("click", () => fachDialog.close());
+    fachDialog.addEventListener("click", (e) => { if (e.target === fachDialog) fachDialog.close(); });
+
+    // "Anlegen" im Pop-up: NICHT an den Server schicken (sonst wären die Karteikarten weg),
+    // sondern das Fach in der Auswahlliste eintragen und auswählen.
+    document.getElementById("fach_dialog_form").addEventListener("submit", (e) => {
+        e.preventDefault();
+        const name = fachName.value.trim();
+        if (!name) return;
+
+        // Gibt es das Fach schon (Groß-/Kleinschreibung egal)? → einfach das vorhandene auswählen
+        const vorhanden = [...auswahl.options].find((o) =>
+            o.value !== "" && o.value !== "neu" && o.text.trim().toLowerCase() === name.toLowerCase());
+        if (vorhanden) {
+            auswahl.value = vorhanden.value;
+        } else {
+            // Eintrag für das neue Fach: value="neu" → main.py legt es beim Speichern an.
+            // Es gibt höchstens EINEN solchen Eintrag; ein zweites neues Fach ersetzt den Namen.
+            let option = auswahl.querySelector('option[value="neu"]');
+            if (!option) {
+                option = new Option("", "neu");
+                auswahl.add(option);
+            }
+            option.text = name;
+            neuesFach.value = name;
+            auswahl.value = "neu";
+        }
+        fachDialog.close();
+    });
 
     // =================================================================
     //  2) Karteikarten-Zeilen verwalten
@@ -160,7 +200,124 @@
     });
 
     // =================================================================
-    //  3) Textfelder wachsen mit, wenn man mehr Text eingibt
+    //  3) Karten per Drag & Drop verschieben (am Griff ⠿)
+    // =================================================================
+    //  Die ganze Zeile (Vorder- UND Rückseite) wird verschoben – die Paare bleiben also zusammen.
+    //  Gespeichert wird die neue Reihenfolge automatisch beim Absenden, weil der Browser die
+    //  Felder in der Reihenfolge schickt, in der sie auf der Seite stehen.
+    //
+    //  Pointer-Events statt HTML-Drag-&-Drop: funktionieren mit Maus UND Finger (Handy/Tablet).
+    //
+    //  Effekte:
+    //   - Die gezogene Karte "schwebt": Sie folgt der Maus (per CSS transform) und hat einen Schatten.
+    //   - An ihrem Zielplatz zeigt eine gestrichelte Lücke (div.ziel-luecke), wo sie landen wird.
+    //   - Die anderen Karten gleiten weich an ihren neuen Platz ("FLIP"-Technik, siehe gleiten()).
+    //   - Beim Loslassen gleitet die Karte sanft in die Lücke.
+    let gezogen = null;   // die Zeile, die gerade gezogen wird (null = gerade nichts)
+    let griffAbstand = 0; // Abstand Mauszeiger ↔ Oberkante der Zeile beim Anfassen
+    let luecke = null;    // die gestrichelte Lücke am Zielplatz
+
+    // Lücke genau an den Platz legen, an dem die gezogene Zeile ohne Verschiebung stünde
+    function lueckeSetzen() {
+        luecke.style.top = gezogen.offsetTop - 4 + "px";
+        luecke.style.height = gezogen.offsetHeight + 8 + "px";
+    }
+
+    // Wo steht die Zeile OHNE Verschiebung (transform)? offsetTop ignoriert transform.
+    // (#karten_liste hat position: relative, daher ist offsetTop relativ zur Liste.)
+    function normalOben(zeile) {
+        return liste.getBoundingClientRect().top + zeile.offsetTop;
+    }
+
+    // Gezogene Zeile so verschieben, dass sie unter dem Mauszeiger "klebt"
+    function schweben(mausY) {
+        const verschiebung = mausY - griffAbstand - normalOben(gezogen);
+        gezogen.style.transform = `translateY(${verschiebung}px) scale(1.02)`;
+    }
+
+    // FLIP-Technik: Damit die anderen Karten nicht springen, sondern gleiten:
+    //   First  – Position VOR dem Umsortieren merken
+    //   Last   – umsortieren, neue Position messen
+    //   Invert – Karte per transform optisch an die alte Position zurücksetzen
+    //   Play   – transform mit Übergang auf 0 setzen → sie gleitet an den neuen Platz
+    function gleiten(zeilen, umsortieren) {
+        const vorher = new Map(zeilen.map((z) => [z, z.getBoundingClientRect().top]));
+        umsortieren();
+        for (const z of zeilen) {
+            z.style.transition = "none";
+            z.style.transform = "";
+            const abstand = vorher.get(z) - z.getBoundingClientRect().top;
+            if (!abstand) continue;
+            z.style.transform = `translateY(${abstand}px)`;
+            z.offsetHeight;  // Browser zwingen, die Position JETZT zu übernehmen (sonst kein Übergang)
+            z.style.transition = "transform .22s ease";
+            z.style.transform = "";
+        }
+    }
+
+    liste.addEventListener("pointerdown", (e) => {
+        const griff = e.target.closest(".ziehgriff");
+        if (!griff || gezogen) return;  // nur am Griff ziehen, nicht in den Textfeldern
+        e.preventDefault();             // verhindert, dass dabei Text markiert wird
+        gezogen = griff.closest(".karte-zeile");
+        griffAbstand = e.clientY - gezogen.getBoundingClientRect().top;
+        gezogen.style.transition = "none";  // folgt der Maus ohne Verzögerung
+        gezogen.classList.add("wird-gezogen");
+        liste.classList.add("ziehen-aktiv");
+        // Lücke als ERSTES Element der Liste einfügen: Sie ist absolut positioniert, nimmt also
+        // keinen Platz weg – und so bleibt die letzte Karte auch wirklich das letzte Element.
+        luecke = document.createElement("div");
+        luecke.className = "ziel-luecke";
+        liste.prepend(luecke);
+        luecke.style.transition = "none";  // erstes Setzen ohne Animation
+        lueckeSetzen();
+        luecke.offsetHeight;
+        luecke.style.transition = "";
+        schweben(e.clientY);
+        // Alle weiteren Maus-/Fingerbewegungen gehen an den Griff, auch wenn man ihn verlässt
+        griff.setPointerCapture(e.pointerId);
+    });
+
+    liste.addEventListener("pointermove", (e) => {
+        if (!gezogen) return;
+        // Mitte der schwebenden Karte (relativ zur Liste)
+        const mitte = e.clientY - griffAbstand + gezogen.offsetHeight / 2 - liste.getBoundingClientRect().top;
+        // Die erste andere Zeile suchen, deren Mitte UNTER der schwebenden Karte liegt
+        // → die gezogene Zeile kommt direkt davor. Gibt es keine, kommt sie ans Ende.
+        // Gemessen wird mit offsetTop (ohne laufende Animationen), sonst würde es zappeln.
+        const andere = [...liste.querySelectorAll(".karte-zeile")].filter((z) => z !== gezogen);
+        const davor = andere.find((z) => mitte < z.offsetTop + z.offsetHeight / 2) || null;
+
+        if (gezogen.nextElementSibling !== davor) {
+            gleiten(andere, () => liste.insertBefore(gezogen, davor));  // null = ans Ende
+            lueckeSetzen();  // Lücke gleitet mit (Übergang in style.css)
+        }
+        schweben(e.clientY);
+    });
+
+    // Loslassen (oder Abbruch, z. B. wenn das Fenster den Fokus verliert)
+    function ziehenBeenden() {
+        if (!gezogen) return;
+        const zeile = gezogen;
+        gezogen = null;
+        liste.classList.remove("ziehen-aktiv");
+        // Lücke ausblenden und danach entfernen
+        const alteLuecke = luecke;
+        luecke = null;
+        alteLuecke.classList.add("weg");
+        setTimeout(() => alteLuecke.remove(), 250);
+        // Sanft in die Lücke gleiten lassen, danach "Schweben"-Aussehen entfernen
+        zeile.style.transition = "transform .2s ease";
+        zeile.style.transform = "";
+        zeile.addEventListener("transitionend", () => zeile.classList.remove("wird-gezogen"), { once: true });
+        // Falls kein Übergang stattfindet (Karte lag schon genau richtig): trotzdem aufräumen
+        setTimeout(() => zeile.classList.remove("wird-gezogen"), 250);
+    }
+    liste.addEventListener("pointerup", ziehenBeenden);
+    liste.addEventListener("pointercancel", ziehenBeenden);
+
+    // =================================================================
+    //  4) Textfelder wachsen mit, wenn man mehr Text eingibt
     // =================================================================
     function hoeheAnpassen(feld) {
         feld.style.height = "auto";

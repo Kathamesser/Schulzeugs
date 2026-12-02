@@ -18,7 +18,7 @@
 //  2) Per JavaScript – nur NACHFRAGEN, nichts senden
 //         loeschenBestaetigen(titel, warnung, beiJa)
 //     Klick auf "Löschen" → die Funktion beiJa() wird ausgeführt.
-//     Benutzt in: set_formular.html (✕ an einer Karteikarte)
+//     Benutzt in: lernset.html (✕ an einer Karteikarte)
 // =====================================================================
 
 // Elemente aus base.html

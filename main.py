@@ -22,11 +22,15 @@
     /                            GET         index()           index.html (Startseite)
     /fach/neu                    POST        fach_neu()        → Weiterleitung zur Startseite
     /fach/<id>/loeschen          POST        fach_loeschen()   → Weiterleitung zur Startseite
-    /set/neu                     GET/POST    set_neu()         set_formular.html  bzw. → Startseite
+    /set/neu                     GET/POST    set_neu()         lernset.html  bzw. → Startseite
     /set/<id>                    GET         set_anzeigen()    set.html (ein Lernset ansehen)
-    /set/<id>/bearbeiten         GET/POST    set_bearbeiten()  set_formular.html  bzw. → set.html
+    /set/<id>/bearbeiten         GET/POST    set_bearbeiten()  lernset.html  bzw. → set.html
     /set/<id>/loeschen           POST        set_loeschen()    → Weiterleitung zur Startseite
     /set/<id>/lernen             GET         lernen()          lernen.html (Karten durchgehen)
+    /suche?q=...                 GET         suche()           JSON mit Vorschlägen (für static/suche.js)
+    /fach/<id>/noten             GET         fach_noten()      noten.html (Noten eines Fachs)
+    /note/neu                    POST        note_neu()        → Startseite bzw. noten.html
+    /note/<id>/loeschen          POST        note_loeschen()   → noten.html
 
  GET  = Seite anzeigen (z. B. Link anklicken)
  POST = Daten abschicken (z. B. Formular absenden, etwas löschen)
@@ -36,7 +40,10 @@
 =====================================================================
 """
 
-from flask import Flask, abort, flash, redirect, render_template, request, url_for
+from decimal import ROUND_HALF_UP, Decimal
+from fractions import Fraction
+
+from flask import Flask, abort, flash, jsonify, redirect, render_template, request, url_for
 
 import database as db  # alle Datenbank-Funktionen, aufrufbar als db.funktionsname()
 
@@ -45,6 +52,57 @@ app.secret_key = "vokabeltrainer-geheim"  # wird für flash-Nachrichten benötig
 
 # Beim Start: Tabellen anlegen, falls die Datenbank noch leer ist
 db.init_db()
+
+
+# =====================================================================
+#  NOTEN – Berechnung
+# =====================================================================
+
+# Gewichtung: Schulaufgaben zählen doppelt, Kurzarbeiten einfach
+GEWICHTE = {"schulaufgabe": 2, "kurzarbeit": 1}
+ARTEN_TEXT = {"schulaufgabe": "Schulaufgabe", "kurzarbeit": "Kurzarbeit"}  # für die Anzeige
+
+
+def fach_durchschnitt(noten):
+    """Gewichteter Durchschnitt der Noten EINES Fachs.
+
+    Beispiel: Schulaufgabe 2, Kurzarbeit 3  →  (2·2 + 1·3) / (2 + 1) = 7/3 ≈ 2,33
+
+    Rückgabe: Fraction (exakter Bruch, keine Rundungsfehler) oder None, wenn es keine Noten gibt.
+    Gerundet wird erst bei der Anzeige (Filter "note"), damit die Gesamtnote
+    mit den genauen Werten rechnet.
+    """
+    if not noten:
+        return None
+    summe = sum(GEWICHTE[n["art"]] * n["wert"] for n in noten)
+    gewichte = sum(GEWICHTE[n["art"]] for n in noten)
+    return Fraction(summe, gewichte)
+
+
+def gesamt_durchschnitt(fach_noten):
+    """Gesamtnote = Durchschnitt der Fachnoten. Fächer ohne Noten zählen nicht mit.
+
+    fach_noten: Liste von Fachnoten (Fraction oder None)
+    Rückgabe: Fraction oder None, wenn noch kein Fach eine Note hat
+    """
+    vorhanden = [n for n in fach_noten if n is not None]
+    if not vorhanden:
+        return None
+    return sum(vorhanden) / len(vorhanden)
+
+
+@app.template_filter("note")
+def note_anzeigen(wert):
+    """Jinja-Filter für die Anzeige: {{ x|note }}
+
+    None → "–", sonst auf 2 Nachkommastellen gerundet, mit Komma: 7/3 → "2,33"
+    ROUND_HALF_UP = kaufmännisch runden (…5 wird aufgerundet), wie man es aus der Schule kennt.
+    """
+    if wert is None:
+        return "–"
+    gerundet = (Decimal(wert.numerator) / Decimal(wert.denominator)).quantize(
+        Decimal("0.01"), rounding=ROUND_HALF_UP)
+    return str(gerundet).replace(".", ",")
 
 
 # =====================================================================
@@ -61,9 +119,15 @@ def index():
               - sets          Liste der Lernsets (id, name, fach, fach_id, anzahl)
               - faecher       Liste von Dictionaries (siehe unten)
               - filter_aktiv  True, wenn mindestens ein Fach ausgewählt ist
+              - gesamtnote    Durchschnitt aller Fachnoten (Fraction oder None)
     """
     # Welche Fächer sind gerade ausgewählt? → Liste von IDs, z. B. [1, 3]
     ausgewaehlt = request.args.getlist("fach", type=int)
+
+    # Alle Noten nach Fach sortieren: {fach_id: [note, note, ...]}
+    noten_pro_fach = {}
+    for n in db.alle_noten():
+        noten_pro_fach.setdefault(n["fach_id"], []).append(n)
 
     # Für jedes Fach ein Dictionary bauen, das das Template direkt benutzen kann.
     # "link" ist die URL, die beim Klick auf das Fach aufgerufen wird:
@@ -81,8 +145,10 @@ def index():
             "name": f["name"],
             "anzahl_sets": f["anzahl_sets"],      # für die Warnung beim Löschen
             "anzahl_karten": f["anzahl_karten"],  # für die Warnung beim Löschen
+            "anzahl_noten": f["anzahl_noten"],    # für die Warnung beim Löschen
             "aktiv": aktiv,                       # Button hervorheben?
             "link": url_for("index", fach=neue_auswahl),
+            "note": fach_durchschnitt(noten_pro_fach.get(f["id"], [])),  # None = noch keine Noten
         })
 
     return render_template(
@@ -90,6 +156,7 @@ def index():
         sets=db.alle_sets(ausgewaehlt),  # leere Liste = keine Einschränkung = alle Lernsets
         faecher=faecher,
         filter_aktiv=bool(ausgewaehlt),
+        gesamtnote=gesamt_durchschnitt([f["note"] for f in faecher]),
     )
 
 
@@ -103,7 +170,7 @@ def fach_neu():
 
     EINGANG:  Formularfeld "fach_name"
               → aus dem Pop-up "Neues Fach anlegen" in index.html
-    AUSGANG:  Weiterleitung zur Startseite + Meldung (flash)
+    AUSGANG:  Weiterleitung zur Startseite (Meldung nur bei einem Fehler)
     """
     name = request.form.get("fach_name", "").strip()
     if not name:
@@ -113,7 +180,6 @@ def fach_neu():
         flash(f"Das Fach „{name}“ gibt es schon.")
     else:
         db.fach_holen_oder_anlegen(name)
-        flash(f"Fach „{name}“ wurde angelegt.")
     return redirect(url_for("index"))
 
 
@@ -123,10 +189,9 @@ def fach_loeschen(fach_id):
 
     EINGANG:  fach_id aus der URL
               → vom Lösch-Fenster (loeschen.js), ausgelöst durch das × am Fach in index.html
-    AUSGANG:  Weiterleitung zur Startseite + Meldung
+    AUSGANG:  Weiterleitung zur Startseite
     """
     db.fach_loeschen(fach_id)
-    flash("Fach wurde gelöscht.")
     return redirect(url_for("index"))
 
 
@@ -135,10 +200,10 @@ def fach_loeschen(fach_id):
 # =====================================================================
 
 def formular_auswerten():
-    """Liest das Lernset-Formular (set_formular.html) aus und prüft es.
+    """Liest das Lernset-Formular (lernset.html) aus und prüft es.
     Wird von set_neu() UND set_bearbeiten() benutzt, damit die Prüfung nur einmal existiert.
 
-    EINGANG (Formularfelder aus set_formular.html):
+    EINGANG (Formularfelder aus lernset.html):
         set_name      Name des Lernsets
         fach_id       ID eines Fachs ODER "neu"
         neues_fach    Name des neuen Fachs (nur wenn fach_id == "neu")
@@ -202,11 +267,6 @@ def formular_auswerten():
     return eingaben, karten, fehler
 
 
-def karten_text(anzahl):
-    """Hilfsfunktion für Meldungen: 1 → "1 Karteikarte", 5 → "5 Karteikarten"."""
-    return f"{anzahl} Karteikarte{'' if anzahl == 1 else 'n'}"
-
-
 # =====================================================================
 #  LERNSETS – Routen
 # =====================================================================
@@ -216,28 +276,27 @@ def set_neu():
     """Neues Lernset anlegen.
 
     GET  (Klick auf "+ Lernset anlegen" in index.html):
-         → leeres set_formular.html anzeigen (modus="neu")
+         → leeres lernset.html anzeigen (modus="neu")
     POST (Klick auf "Lernset erstellen" im Formular):
          → Formular prüfen (formular_auswerten)
            - Fehler: Formular erneut anzeigen, mit den bisherigen Eingaben
            - ok:     Lernset + Karten speichern, Weiterleitung zur Startseite
 
-    Variablen an set_formular.html:
+    Variablen an lernset.html:
         modus     "neu"
         faecher   alle Fächer für die Auswahlliste
         eingaben  {} (leer) oder die Eingaben nach einem Fehler
     """
     if request.method == "GET":
-        return render_template("set_formular.html", modus="neu", faecher=db.alle_faecher(), eingaben={})
+        return render_template("lernset.html", modus="neu", faecher=db.alle_faecher(), eingaben={})
 
     # --- ab hier: POST, also Formular wurde abgeschickt ---
     eingaben, karten, fehler = formular_auswerten()
     if fehler:
         flash(fehler)
-        return render_template("set_formular.html", modus="neu", faecher=db.alle_faecher(), eingaben=eingaben)
+        return render_template("lernset.html", modus="neu", faecher=db.alle_faecher(), eingaben=eingaben)
 
     db.set_mit_karten_anlegen(eingaben["set_name"], eingaben["fach_id"], karten)
-    flash(f"Lernset „{eingaben['set_name']}“ wurde mit {karten_text(len(karten))} angelegt.")
     return redirect(url_for("index"))
 
 
@@ -246,11 +305,11 @@ def set_bearbeiten(set_id):
     """Bestehendes Lernset bearbeiten (Name, Fach, Karten hinzufügen/ändern/löschen).
 
     GET  (Klick auf "✎ Bearbeiten" in set.html):
-         → set_formular.html anzeigen, vorausgefüllt mit den gespeicherten Daten
+         → lernset.html anzeigen, vorausgefüllt mit den gespeicherten Daten
     POST (Klick auf "Änderungen speichern"):
          → prüfen wie bei set_neu(), dann speichern und zurück zur Lernset-Seite
 
-    Variablen an set_formular.html:
+    Variablen an lernset.html:
         modus     "bearbeiten"
         set       das Lernset (für Zurück-Pfeil und Abbrechen-Link)
         faecher   alle Fächer für die Auswahlliste
@@ -267,18 +326,17 @@ def set_bearbeiten(set_id):
             "fach_id": str(set_["fach_id"]),  # als Text, weil das Template mit f.id|string vergleicht
             "karten": [(k["vorderseite"], k["rueckseite"]) for k in db.karten_von_set(set_id)],
         }
-        return render_template("set_formular.html", modus="bearbeiten", set=set_,
+        return render_template("lernset.html", modus="bearbeiten", set=set_,
                                faecher=db.alle_faecher(), eingaben=eingaben)
 
     # --- ab hier: POST ---
     eingaben, karten, fehler = formular_auswerten()
     if fehler:
         flash(fehler)
-        return render_template("set_formular.html", modus="bearbeiten", set=set_,
+        return render_template("lernset.html", modus="bearbeiten", set=set_,
                                faecher=db.alle_faecher(), eingaben=eingaben)
 
     db.set_aktualisieren(set_id, eingaben["set_name"], eingaben["fach_id"], karten)
-    flash(f"Lernset „{eingaben['set_name']}“ wurde gespeichert ({karten_text(len(karten))}).")
     return redirect(url_for("set_anzeigen", set_id=set_id))
 
 
@@ -302,10 +360,9 @@ def set_loeschen(set_id):
     """Löscht ein Lernset samt Karteikarten.
 
     EINGANG:  set_id aus der URL → vom Lösch-Fenster (loeschen.js), Button "Lernset löschen" in set.html
-    AUSGANG:  Weiterleitung zur Startseite + Meldung
+    AUSGANG:  Weiterleitung zur Startseite
     """
     db.set_loeschen(set_id)
-    flash("Lernset wurde gelöscht.")
     return redirect(url_for("index"))
 
 
@@ -329,6 +386,108 @@ def lernen(set_id):
         flash("Dieses Lernset hat noch keine Karteikarten.")
         return redirect(url_for("set_anzeigen", set_id=set_id))
     return render_template("lernen.html", set=set_, karten=karten)
+
+
+# =====================================================================
+#  SUCHE
+# =====================================================================
+
+@app.route("/suche")
+def suche():
+    """Liefert Lernset-Vorschläge für die Suchleiste auf der Startseite.
+
+    EINGANG:  URL-Parameter q = Suchbegriff, z. B. /suche?q=haus
+              → wird von static/suche.js beim Tippen im Hintergrund abgerufen (fetch)
+    AUSGANG:  KEINE HTML-Seite, sondern JSON (Daten für JavaScript), z. B.
+              [{"name": "Unit 1", "fach": "Englisch", "url": "/set/3",
+                "karte": {"vorderseite": "house", "rueckseite": "Haus"}}, ...]
+              "karte" ist null, wenn nur der Name des Lernsets passt.
+    """
+    begriff = request.args.get("q", "").strip()
+    if not begriff:
+        return jsonify([])
+    vorschlaege = []
+    for s in db.sets_suchen(begriff):
+        vorschlaege.append({
+            "name": s["name"],
+            "fach": s["fach"],
+            "url": url_for("set_anzeigen", set_id=s["id"]),
+            "karte": ({"vorderseite": s["vorderseite"], "rueckseite": s["rueckseite"]}
+                      if s["vorderseite"] is not None else None),
+        })
+    return jsonify(vorschlaege)
+
+
+# =====================================================================
+#  NOTEN – Routen
+# =====================================================================
+
+@app.route("/fach/<int:fach_id>/noten")
+def fach_noten(fach_id):
+    """Alle Noten eines Fachs ansehen, neue eintragen, einzelne löschen.
+
+    EINGANG:  fach_id aus der URL → Klick auf ein Fach in der Notenliste (index.html)
+    AUSGANG:  noten.html mit den Variablen
+              - fach        das Fach (id, name)
+              - noten       Liste der Noten (id, art, wert, notiz)
+              - schnitt     gewichteter Durchschnitt (Fraction oder None)
+              - arten_text  {"schulaufgabe": "Schulaufgabe", ...} für die Anzeige
+              - faecher     alle Fächer (Auswahlliste im Fenster "Note eintragen")
+    """
+    fach = db.fach_holen(fach_id)
+    if fach is None:
+        abort(404)
+    noten = db.noten_von_fach(fach_id)
+    return render_template("noten.html", fach=fach, noten=noten,
+                           schnitt=fach_durchschnitt(noten), arten_text=ARTEN_TEXT,
+                           faecher=db.alle_faecher())
+
+
+@app.route("/note/neu", methods=["POST"])
+def note_neu():
+    """Trägt eine neue Note ein.
+
+    EINGANG (Formularfelder):
+        fach_id   ID des Fachs
+        art       "schulaufgabe" oder "kurzarbeit"
+        wert      Note 1 bis 6
+        notiz     freiwillige Notiz (darf leer sein)
+        zurueck   "fach" → danach zur Notenseite des Fachs, sonst zur Startseite
+        → aus dem Pop-up "Note eintragen" (index.html) oder dem Formular in noten.html
+    AUSGANG:  Weiterleitung (Meldung nur bei einem Fehler)
+    """
+    fach_id = request.form.get("fach_id", type=int)
+    art = request.form.get("art", "")
+    wert = request.form.get("wert", type=int)
+    # Leere Notiz → None, damit in der Datenbank NULL statt "" steht
+    notiz = request.form.get("notiz", "").replace("\r\n", "\n").strip() or None
+    fach = db.fach_holen(fach_id) if fach_id is not None else None
+
+    if fach is None:
+        flash("Bitte wähle ein Fach aus.")
+    elif art not in GEWICHTE:
+        flash("Bitte wähle aus, ob es eine Schulaufgabe oder eine Kurzarbeit war.")
+    elif wert is None or not 1 <= wert <= 6:
+        flash("Bitte gib eine Note von 1 bis 6 ein.")
+    else:
+        db.note_anlegen(fach_id, art, wert, notiz)
+
+    if request.form.get("zurueck") == "fach" and fach is not None:
+        return redirect(url_for("fach_noten", fach_id=fach_id))
+    return redirect(url_for("index"))
+
+
+@app.route("/note/<int:note_id>/loeschen", methods=["POST"])
+def note_loeschen(note_id):
+    """Löscht eine einzelne Note.
+
+    EINGANG:  note_id aus der URL → Lösch-Fenster (loeschen.js), ✕ in der Notentabelle (noten.html)
+    AUSGANG:  Weiterleitung zur Notenseite des Fachs
+    """
+    fach_id = db.note_loeschen(note_id)
+    if fach_id is None:
+        abort(404)
+    return redirect(url_for("fach_noten", fach_id=fach_id))
 
 
 # Nur wenn die Datei direkt gestartet wird (python main.py), nicht beim Import

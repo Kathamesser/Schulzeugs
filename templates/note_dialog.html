@@ -1,0 +1,62 @@
+{#
+=====================================================================
+ note_dialog.html – Fenster "Note eintragen"
+=====================================================================
+ Baustein wie fach_dialog.html: wird mit {% include "note_dialog.html" %}
+ eingefügt, damit überall DASSELBE Fenster erscheint.
+ Enthält auch das Script zum Öffnen/Schließen – die Seite braucht nur
+ einen Button mit id="note_oeffnen".
+
+ Eingebunden in:
+   index.html   Startseite (kein Fach vorausgewählt, danach zurück zur Startseite)
+   noten.html   Notenseite eines Fachs (dieses Fach vorausgewählt, danach zurück zur Notenseite)
+
+ Braucht aus der einbindenden Seite:
+   faecher        alle Fächer für die Auswahlliste (jeweils mit id und name)
+   note_fach_id   (optional) ID des Fachs, das vorausgewählt sein soll
+   note_zurueck   (optional) "fach" → nach dem Eintragen zur Notenseite des Fachs
+
+ Absenden → POST /note/neu → note_neu() in main.py
+ Übergebene Formularfelder: fach_id, art, wert, notiz, zurueck
+=====================================================================
+#}
+<dialog id="note_dialog">
+    <form method="post" action="{{ url_for('note_neu') }}" class="formular">
+        <h2>Note eintragen</h2>
+        <input type="hidden" name="zurueck" value="{{ note_zurueck or '' }}">
+        <label for="note_fach">Fach</label>
+        <select id="note_fach" name="fach_id" required>
+            {% for f in faecher %}
+                <option value="{{ f.id }}" {% if f.id == note_fach_id %}selected{% endif %}>{{ f.name }}</option>
+            {% endfor %}
+        </select>
+        <label for="note_art">Art</label>
+        <select id="note_art" name="art" required>
+            <option value="" disabled selected>Bitte auswählen</option>
+            <option value="schulaufgabe">Schulaufgabe</option>
+            <option value="kurzarbeit">Kurzarbeit</option>
+        </select>
+        <label for="note_wert">Note</label>
+        <select id="note_wert" name="wert" required>
+            <option value="" disabled selected>Bitte auswählen</option>
+            {% for n in range(1, 7) %}<option value="{{ n }}">{{ n }}</option>{% endfor %}
+        </select>
+        <label for="note_notiz">Notiz (optional)</label>
+        <textarea id="note_notiz" name="notiz" maxlength="300" placeholder="z. B. Thema, Datum, was gut/schlecht lief"></textarea>
+        <div class="aktionen">
+            <button type="submit" class="button">Eintragen</button>
+            <button type="button" class="button grau" id="note_abbrechen">Abbrechen</button>
+        </div>
+    </form>
+</dialog>
+
+<script>
+    // Fenster "Note eintragen" öffnen und schließen
+    (() => {
+        const noteDialog = document.getElementById("note_dialog");
+        document.getElementById("note_oeffnen").addEventListener("click", () => noteDialog.showModal());
+        document.getElementById("note_abbrechen").addEventListener("click", () => noteDialog.close());
+        // Klick auf den abgedunkelten Hintergrund schließt das Fenster
+        noteDialog.addEventListener("click", (e) => { if (e.target === noteDialog) noteDialog.close(); });
+    })();
+</script>

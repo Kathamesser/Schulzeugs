@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- App-Symbol: altrosa Kreis mit einer cremefarbenen Karteikarte -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path android:fillColor="#D8A7B1"
+        android:pathData="M54,4a50,50 0,1 1,0 100a50,50 0,1 1,0 -100z" />
+    <path android:fillColor="#FBF7F4"
+        android:pathData="M28,34h52a4,4 0,0 1,4 4v32a4,4 0,0 1,-4 4h-52a4,4 0,0 1,-4 -4v-32a4,4 0,0 1,4 -4z" />
+    <path android:fillColor="#A8636F"
+        android:pathData="M34,46h40v4h-40zM34,56h28v4h-28z" />
+</vector>

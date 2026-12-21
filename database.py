@@ -35,8 +35,14 @@
 import os
 import sqlite3
 
-# Datenbankdatei liegt im selben Ordner wie dieses Skript
-DB_PFAD = os.path.join(os.path.dirname(os.path.abspath(__file__)), "vokabeltrainer.db")
+# Datenbankdatei liegt im selben Ordner wie dieses Skript.
+# Ausnahme: Ist die Umgebungsvariable VOKABELTRAINER_DB gesetzt, wird dieser Pfad benutzt.
+# Das macht die Handy-App (android/app/src/main/python/android_start.py), damit die
+# Datenbank im privaten Speicher der App liegt und ein App-Update sie nicht löscht.
+DB_PFAD = os.environ.get(
+    "VOKABELTRAINER_DB",
+    os.path.join(os.path.dirname(os.path.abspath(__file__)), "vokabeltrainer.db"),
+)
 
 
 def verbindung():

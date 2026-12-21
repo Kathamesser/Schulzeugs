@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Farben wie in static/style.css -->
+    <color name="rosa">#D8A7B1</color>
+    <color name="creme">#FBF7F4</color>
+
+    <!-- Helles Thema ohne Titelleiste: die Web-App hat ihre eigenen Überschriften -->
+    <style name="Thema" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:colorPrimary">@color/rosa</item>
+        <item name="android:colorAccent">@color/rosa</item>
+        <item name="android:statusBarColor">@color/rosa</item>
+        <item name="android:navigationBarColor">@color/creme</item>
+        <item name="android:windowBackground">@color/creme</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+</resources>

@@ -79,7 +79,9 @@ val webAppKopieren by tasks.registering(Sync::class) {
     }
     into(layout.buildDirectory.dir("python-app"))
 }
-tasks.named("preBuild") { dependsOn(webAppKopieren) }
+// Chaquopys Einpack-Schritte (z. B. "mergeReleasePythonSources") müssen NACH dem Kopieren laufen
+tasks.matching { it.name.startsWith("merge") && it.name.endsWith("PythonSources") }
+    .configureEach { dependsOn(webAppKopieren) }
 
 chaquopy {
     defaultConfig {

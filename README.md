@@ -44,6 +44,34 @@ Danach im Browser **http://127.0.0.1:5000** öffnen. Beenden mit `Strg + C` im T
 
 Beim ersten Start wird die Datenbank `vokabeltrainer.db` automatisch im Projektordner angelegt. Sie enthält alle deine Daten und wird nicht mit hochgeladen (steht in `.gitignore`). Wenn du sie sichern willst, kopiere einfach diese Datei.
 
+## Handy-App (Android)
+
+Die App gibt es auch als Android-App (APK). Sie läuft komplett auf dem Handy, ohne PC: In der App steckt ein kleines Python, das `main.py` startet, und ein eingebautes Browserfenster zeigt die Seiten an. Es ist also derselbe Code wie auf dem PC. (Internet braucht sie nur für die Schriftarten von Google Fonts, ohne Internet sieht die Schrift etwas anders aus.)
+
+**APK bekommen:** Bei jedem Push baut GitHub die APK automatisch (Reiter **Actions**, Workflow „Android-APK bauen“) und testet sie in einem Android-Emulator. Die fertige Datei liegt danach unter **Releases**:
+- **Neueste Handy-App** – gebaut aus `main`
+- **Vorschau der Handy-App** – gebaut aus dem zuletzt hochgeladenen anderen Branch
+
+**Installieren:**
+1. Auf dem Handy bei GitHub anmelden, das Release öffnen und `Schulzeugs.apk` herunterladen.
+2. Die Datei öffnen (z. B. über die Download-Benachrichtigung).
+3. Android fragt beim ersten Mal, ob der Browser Apps installieren darf: **Einstellungen → Diese Quelle zulassen** antippen, zurück, **Installieren**.
+4. Bei einer Warnung von Play Protect: **Trotzdem installieren**. Die kommt, weil die App nicht aus dem Play Store stammt.
+
+**Updates:** Neue APK genauso herunterladen und öffnen. Sie installiert sich über die alte, Lernsets und Noten bleiben erhalten (sie liegen im privaten Speicher der App, nicht im Programmordner). Die Daten auf dem Handy sind getrennt von der `vokabeltrainer.db` auf dem PC.
+
+Der Android-Teil liegt im Ordner `android/`:
+
+```
+android/
+├── app/build.gradle.kts              Bauplan: Python-Version, Pakete, welche Dateien in die App kommen
+├── app/schulzeugs.keystore           fester Schlüssel zum Signieren (nötig, damit Updates klappen)
+└── app/src/main/
+    ├── AndroidManifest.xml           Name, Symbol und Rechte der App
+    ├── java/de/schulzeugs/MainActivity.java   startet Python und zeigt die Seite an
+    └── python/android_start.py       startet die Flask-App auf dem Handy
+```
+
 ## Aufbau des Projekts
 
 ```

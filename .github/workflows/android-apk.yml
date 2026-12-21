@@ -11,8 +11,9 @@
 #       Es wird geprüft, ob die Startseite lädt, und ein Bildschirmfoto gemacht.
 #    3. Die APK (und das Foto) gibt es danach zum Herunterladen unten auf der
 #       Seite des Laufs unter "Artifacts".
-#    4. Nur auf main: Die APK wird zusätzlich unter "Releases" als
-#       "Neueste Handy-App" veröffentlicht – der einfachste Download fürs Handy.
+#    4. Die APK wird zusätzlich unter "Releases" veröffentlicht – der einfachste
+#       Download fürs Handy. Von main als "Neueste Handy-App", von anderen
+#       Branches als "Vorschau der Handy-App".
 # =====================================================================
 
 name: Android-APK bauen
@@ -82,15 +83,35 @@ jobs:
           path: bildschirmfoto*.png
           if-no-files-found: ignore
 
-      # ---------- Release (nur auf main) ----------
+      # ---------- Release ----------
+      # main             → "Neueste Handy-App" (die richtige Version zum Installieren)
+      # andere Branches  → "Vorschau der Handy-App" (zum Ausprobieren, bevor etwas nach main kommt)
       - name: Als "Neueste Handy-App" veröffentlichen
         if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: handy-app
+          target_commitish: ${{ github.sha }}
           name: Neueste Handy-App
           body: |
             Automatisch gebaut aus Commit ${{ github.sha }}.
             Schulzeugs.apk auf dem Handy herunterladen und öffnen, um die App zu installieren oder zu aktualisieren.
-          files: Schulzeugs.apk
+          files: |
+            Schulzeugs.apk
+            bildschirmfoto.png
           make_latest: true
+
+      - name: Als "Vorschau der Handy-App" veröffentlichen
+        if: github.ref != 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: handy-app-vorschau
+          target_commitish: ${{ github.sha }}
+          name: Vorschau der Handy-App
+          prerelease: true
+          body: |
+            Vorschau aus Branch ${{ github.ref_name }}, Commit ${{ github.sha }}.
+            Schulzeugs.apk auf dem Handy herunterladen und öffnen, um die App zu installieren oder zu aktualisieren.
+          files: |
+            Schulzeugs.apk
+            bildschirmfoto.png

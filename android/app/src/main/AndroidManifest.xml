@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+=====================================================================
+ AndroidManifest.xml – der "Ausweis" der App für Android:
+ Name, Symbol, welche Rechte sie braucht und welcher Bildschirm zuerst kommt.
+=====================================================================
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Nötig, damit der WebView mit dem Flask-Server auf 127.0.0.1 reden darf
+         (und damit die Schriften von Google Fonts laden). -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <application
+        android:label="Schulzeugs"
+        android:icon="@drawable/ic_launcher"
+        android:roundIcon="@drawable/ic_launcher"
+        android:theme="@style/Thema"
+        android:allowBackup="true"
+        android:networkSecurityConfig="@xml/netzwerk"
+        android:enableOnBackInvokedCallback="true">
+
+        <!-- configChanges: Beim Drehen des Handys NICHT alles neu starten,
+             sonst würde die Seite jedes Mal neu laden. -->
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|smallestScreenSize"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

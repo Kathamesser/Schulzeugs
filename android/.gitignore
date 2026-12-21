@@ -1,0 +1,7 @@
+# Alles, was Gradle beim Bauen erzeugt – wird jedes Mal neu gebaut
+.gradle/
+build/
+app/build/
+local.properties
+.idea/
+*.iml

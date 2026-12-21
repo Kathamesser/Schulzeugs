@@ -29,27 +29,43 @@
 
  Rückgabewerte: Abfragen liefern sqlite3.Row-Objekte. Man kann darauf wie auf ein
  Dictionary zugreifen: zeile["name"] (in Python) bzw. zeile.name (im Template).
+ Die Funktionen holen alle Zeilen mit fetchall()/fetchone() noch INNERHALB des with-Blocks,
+ deshalb kann man sie auch nach dem Schließen der Verbindung weiter benutzen.
 =====================================================================
 """
 
 import os
 import sqlite3
+from contextlib import contextmanager
 
 # Datenbankdatei liegt im selben Ordner wie dieses Skript
 DB_PFAD = os.path.join(os.path.dirname(os.path.abspath(__file__)), "vokabeltrainer.db")
 
 
+@contextmanager
 def verbindung():
-    """Öffnet eine Verbindung zur Datenbank.
+    """Öffnet eine Verbindung zur Datenbank und schließt sie am Ende wieder.
 
-    Benutzung immer mit "with verbindung() as con:" – dann wird am Ende des
-    with-Blocks automatisch gespeichert (commit), bei einem Fehler alles
-    rückgängig gemacht (rollback).
+    Benutzung immer mit "with verbindung() as con:". Am Ende des with-Blocks passiert automatisch:
+      1. alles gut   → speichern (commit)
+         Fehler      → alles rückgängig machen (rollback)
+      2. in BEIDEN Fällen → Verbindung schließen (close)
+
+    Warum so umständlich? "with sqlite3.connect(...) as con:" allein speichert zwar,
+    schließt die Verbindung aber NICHT. Offene Verbindungen sammeln sich dann an,
+    bis Python sie irgendwann aufräumt.
+
+    @contextmanager macht aus dieser Funktion etwas, das man mit "with" benutzen kann:
+    Alles vor "yield" läuft am Anfang des with-Blocks, alles danach am Ende.
     """
     con = sqlite3.connect(DB_PFAD)
     con.row_factory = sqlite3.Row             # Zeilen verhalten sich wie Dictionaries
     con.execute("PRAGMA foreign_keys = ON")   # nötig, damit ON DELETE CASCADE funktioniert
-    return con
+    try:
+        with con:       # commit bei Erfolg, rollback bei Fehler
+            yield con   # hier läuft der Code im with-Block der aufrufenden Funktion
+    finally:
+        con.close()     # "finally" läuft IMMER – auch wenn ein Fehler aufgetreten ist
 
 
 def init_db():

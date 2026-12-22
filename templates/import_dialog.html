@@ -1,0 +1,40 @@
+{#
+=====================================================================
+ import_dialog.html – Fenster "Daten übernehmen"
+=====================================================================
+ Baustein wie note_dialog.html, samt Script zum Öffnen/Schließen.
+ Die Seite braucht nur einen Button mit id="import_oeffnen".
+
+ Eingebunden in: index.html (Startseite)
+
+ Absenden → POST /daten/import → daten_import() in main.py
+ Übergebenes Formularfeld: datei (die vokabeltrainer.db)
+
+ enctype="multipart/form-data" ist nötig, sonst schickt der Browser
+ nur den Dateinamen und nicht den Inhalt.
+=====================================================================
+#}
+<dialog id="import_dialog">
+    <form method="post" action="{{ url_for('daten_import') }}" enctype="multipart/form-data" class="formular">
+        <h2>Daten übernehmen</h2>
+        <p>Wähle eine <strong>vokabeltrainer.db</strong> aus, zum Beispiel die von deinem PC.
+           Fächer, Lernsets und Noten daraus kommen dazu. Was hier schon steht, bleibt erhalten.</p>
+        <label for="import_datei">Datei</label>
+        <input type="file" id="import_datei" name="datei" required>
+        <div class="aktionen">
+            <button type="submit" class="button">Übernehmen</button>
+            <button type="button" class="button grau" id="import_abbrechen">Abbrechen</button>
+        </div>
+    </form>
+</dialog>
+
+<script>
+    // Fenster "Daten übernehmen" öffnen und schließen
+    (() => {
+        const importDialog = document.getElementById("import_dialog");
+        document.getElementById("import_oeffnen").addEventListener("click", () => importDialog.showModal());
+        document.getElementById("import_abbrechen").addEventListener("click", () => importDialog.close());
+        // Klick auf den abgedunkelten Hintergrund schließt das Fenster
+        importDialog.addEventListener("click", (e) => { if (e.target === importDialog) importDialog.close(); });
+    })();
+</script>

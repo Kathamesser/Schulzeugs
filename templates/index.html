@@ -24,6 +24,7 @@
    "+ Lernset anlegen"      → /set/neu
    Kachel anklicken         → /set/<id>
    "+ Note eintragen"       → Pop-up → POST /note/neu
+   "Daten übernehmen"       → Pop-up → POST /daten/import
    Fach in der Notenliste   → /fach/<id>/noten
    Suchleiste               → static/suche.js holt Vorschläge von /suche?q=... → Klick → /set/<id>
 =====================================================================
@@ -129,6 +130,11 @@
     {% else %}
         <p>Noch keine Fächer vorhanden. Leg links ein Fach an, dann erscheint es hier.</p>
     {% endif %}
+
+    {# ---------- Daten aus einer anderen vokabeltrainer.db übernehmen (z. B. vom PC aufs Handy) ----------
+       Das Fenster steht in import_dialog.html, samt Script zum Öffnen. #}
+    <p><button type="button" class="button grau klein-button" id="import_oeffnen">Daten übernehmen</button></p>
+    {% include "import_dialog.html" %}
 </section>
 
 </div>

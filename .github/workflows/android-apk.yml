@@ -1,0 +1,117 @@
+# =====================================================================
+#  Android-APK bauen – läuft automatisch auf den Servern von GitHub
+# =====================================================================
+#
+#  Wann? Bei jedem Push (Hochladen von Commits) und auf Knopfdruck
+#  (Reiter "Actions" → "Android-APK bauen" → "Run workflow").
+#
+#  Was passiert?
+#    1. Die APK wird gebaut (Ordner android/).
+#    2. Test: Die APK wird in einem Android-Emulator installiert und gestartet.
+#       Es wird geprüft, ob die Startseite lädt, und ein Bildschirmfoto gemacht.
+#    3. Die APK (und das Foto) gibt es danach zum Herunterladen unten auf der
+#       Seite des Laufs unter "Artifacts".
+#    4. Die APK wird zusätzlich unter "Releases" veröffentlicht – der einfachste
+#       Download fürs Handy. Von main als "Neueste Handy-App", von anderen
+#       Branches als "Vorschau der Handy-App".
+# =====================================================================
+
+name: Android-APK bauen
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: write   # nötig, um das Release anzulegen
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Code holen
+        uses: actions/checkout@v4
+
+      - name: Java einrichten (für Gradle)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Python einrichten (Chaquopy braucht dieselbe Version wie in der App)
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Gradle einrichten
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: APK bauen
+        working-directory: android
+        run: ./gradlew assembleRelease --stacktrace
+
+      - name: APK umbenennen
+        run: cp android/app/build/outputs/apk/release/app-release.apk Schulzeugs.apk
+
+      - name: APK zum Herunterladen bereitstellen
+        uses: actions/upload-artifact@v4
+        with:
+          name: Schulzeugs-APK
+          path: Schulzeugs.apk
+
+      # ---------- Test im Emulator ----------
+      - name: KVM freischalten (damit der Emulator schnell läuft)
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: App im Emulator starten und prüfen
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          script: bash .github/emulator-test.sh
+
+      - name: Bildschirmfoto aus dem Emulator bereitstellen
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Bildschirmfoto
+          path: bildschirmfoto*.png
+          if-no-files-found: ignore
+
+      # ---------- Release ----------
+      # main             → "Neueste Handy-App" (die richtige Version zum Installieren)
+      # andere Branches  → "Vorschau der Handy-App" (zum Ausprobieren, bevor etwas nach main kommt)
+      - name: Als "Neueste Handy-App" veröffentlichen
+        if: github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: handy-app
+          target_commitish: ${{ github.sha }}
+          name: Neueste Handy-App
+          body: |
+            Automatisch gebaut aus Commit ${{ github.sha }}.
+            Schulzeugs.apk auf dem Handy herunterladen und öffnen, um die App zu installieren oder zu aktualisieren.
+          files: |
+            Schulzeugs.apk
+            bildschirmfoto.png
+          make_latest: true
+
+      - name: Als "Vorschau der Handy-App" veröffentlichen
+        if: github.ref != 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: handy-app-vorschau
+          target_commitish: ${{ github.sha }}
+          name: Vorschau der Handy-App
+          prerelease: true
+          body: |
+            Vorschau aus Branch ${{ github.ref_name }}, Commit ${{ github.sha }}.
+            Schulzeugs.apk auf dem Handy herunterladen und öffnen, um die App zu installieren oder zu aktualisieren.
+          files: |
+            Schulzeugs.apk
+            bildschirmfoto.png

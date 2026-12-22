@@ -75,7 +75,7 @@ adb("push", TEST_DB, "/sdcard/Download/vokabeltrainer.db")
 
 # ---------- Import durchklicken ----------
 tippen("Daten übernehmen", wischen=True)
-tippen("Choose File", "Choose file", "Datei auswählen", "Datei: Choose File")
+tippen("Datei: No file chosen")  # so meldet der WebView das leere Datei-Feld
 if not any(text == "vokabeltrainer.db" for text, _, _ in elemente()):
     # Die Auswahl zeigt zuerst "Zuletzt verwendet" → über das Menü in den Ordner Downloads
     tippen("Show roots")

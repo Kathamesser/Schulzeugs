@@ -36,6 +36,7 @@
 
 import os
 import sqlite3
+from collections import Counter
 from contextlib import contextmanager
 
 # Datenbankdatei liegt im selben Ordner wie dieses Skript.
@@ -372,3 +373,109 @@ def note_loeschen(note_id):
             return None
         con.execute("DELETE FROM noten WHERE id = ?", (note_id,))
         return zeile["fach_id"]
+
+
+# =====================================================================
+#  DATEN ÜBERNEHMEN (z. B. vom PC aufs Handy)
+# =====================================================================
+
+def daten_importieren(datei_pfad):
+    """Übernimmt Fächer, Lernsets und Noten aus einer ANDEREN vokabeltrainer.db.
+
+    Es wird nur HINZUGEFÜGT, was hier noch fehlt. Nichts wird gelöscht oder überschrieben:
+      - Fach:    gibt es den Namen schon (Groß-/Kleinschreibung egal), wird das vorhandene benutzt
+      - Lernset: wird übersprungen, wenn es im selben Fach schon eins mit gleichem Namen
+                 und genau denselben Karten gibt
+      - Note:    zählt als vorhanden, wenn Art, Note und Notiz gleich sind. Stehen in der Datei
+                 zwei gleiche Noten und hier nur eine, kommt eine dazu.
+    Dieselbe Datei zweimal zu importieren, erzeugt deshalb keine doppelten Einträge.
+
+    Alles passiert in EINER Transaktion: Geht etwas schief, wird gar nichts übernommen.
+
+    Rückgabe: Dictionary mit der Anzahl neuer Einträge: faecher, sets, karten, noten
+    Fehler:   ValueError, wenn die Datei keine Vokabeltrainer-Datenbank ist
+    Benutzt von: daten_import() in main.py
+    """
+    try:
+        faecher, sets, karten, noten = _fremde_datenbank_lesen(datei_pfad)
+        neu = {"faecher": 0, "sets": 0, "karten": 0, "noten": 0}
+
+        with verbindung() as con:
+            # Die IDs sind in beiden Datenbanken verschieden. Dieses Dictionary übersetzt:
+            # {Fach-ID in der Datei: Fach-ID hier}
+            fach_ids = {}
+            vorhanden = {z["name"].casefold(): z["id"] for z in con.execute("SELECT id, name FROM faecher")}
+            for f in faecher:
+                schluessel = f["name"].casefold()
+                if schluessel not in vorhanden:
+                    vorhanden[schluessel] = con.execute(
+                        "INSERT INTO faecher (name) VALUES (?)", (f["name"],)).lastrowid
+                    neu["faecher"] += 1
+                fach_ids[f["id"]] = vorhanden[schluessel]
+
+            # ---------- Lernsets mit ihren Karten ----------
+            # "Fingerabdruck" eines Lernsets: (Fach-ID, Name, alle Karten). Sind zwei gleich, ist es dasselbe.
+            karten_hier = _karten_pro_set(con.execute("SELECT * FROM karten ORDER BY id"))
+            schon_da = {(s["fach_id"], s["name"], tuple(karten_hier.get(s["id"], [])))
+                        for s in con.execute("SELECT * FROM sets")}
+            karten_datei = _karten_pro_set(karten)
+            for s in sets:
+                fach_id = fach_ids[s["fach_id"]]
+                set_karten = karten_datei.get(s["id"], [])
+                if (fach_id, s["name"], tuple(set_karten)) in schon_da:
+                    continue
+                set_id = con.execute("INSERT INTO sets (name, fach_id) VALUES (?, ?)",
+                                     (s["name"], fach_id)).lastrowid
+                con.executemany("INSERT INTO karten (set_id, vorderseite, rueckseite) VALUES (?, ?, ?)",
+                                [(set_id, v, r) for v, r in set_karten])
+                neu["sets"] += 1
+                neu["karten"] += len(set_karten)
+
+            # ---------- Noten ----------
+            # Counter zählt, wie oft jede Note hier schon vorkommt
+            uebrig = Counter((n["fach_id"], n["art"], n["wert"], n["notiz"])
+                             for n in con.execute("SELECT * FROM noten"))
+            for n in noten:
+                note = (fach_ids[n["fach_id"]], n["art"], n["wert"], n["notiz"])
+                if uebrig[note] > 0:
+                    uebrig[note] -= 1  # diese Note gibt es hier schon → abhaken
+                    continue
+                con.execute("INSERT INTO noten (fach_id, art, wert, notiz) VALUES (?, ?, ?, ?)", note)
+                neu["noten"] += 1
+        return neu
+    except (sqlite3.Error, KeyError, AttributeError) as fehler:
+        # keine SQLite-Datei, fehlende Tabellen oder kaputte Einträge
+        raise ValueError("Das ist keine gültige Vokabeltrainer-Datenbank.") from fehler
+
+
+def _fremde_datenbank_lesen(datei_pfad):
+    """Liest alle Zeilen aus einer anderen Vokabeltrainer-Datenbank.
+
+    Rückgabe: vier Listen von Dictionaries: faecher, sets, karten, noten
+    Benutzt von: daten_importieren()
+    """
+    con = sqlite3.connect(datei_pfad)
+    con.row_factory = sqlite3.Row
+    try:
+        faecher, sets, karten = (
+            [dict(z) for z in con.execute(f"SELECT * FROM {tabelle} ORDER BY id")]
+            for tabelle in ("faecher", "sets", "karten"))
+        # Ältere Datenbanken haben noch keine Noten bzw. keine Spalte "notiz"
+        hat_noten = con.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'noten'").fetchone()
+        noten = [dict(z) for z in con.execute("SELECT * FROM noten ORDER BY id")] if hat_noten else []
+        for n in noten:
+            n.setdefault("notiz", None)
+        return faecher, sets, karten, noten
+    finally:
+        con.close()
+
+
+def _karten_pro_set(karten):
+    """Sortiert Karten nach Lernset: {set_id: [(vorderseite, rueckseite), ...]}
+
+    Benutzt von: daten_importieren()
+    """
+    ergebnis = {}
+    for k in karten:
+        ergebnis.setdefault(k["set_id"], []).append((k["vorderseite"], k["rueckseite"]))
+    return ergebnis

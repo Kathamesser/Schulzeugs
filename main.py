@@ -31,6 +31,7 @@
     /fach/<id>/noten             GET         fach_noten()      noten.html (Noten eines Fachs)
     /note/neu                    POST        note_neu()        → Startseite bzw. noten.html
     /note/<id>/loeschen          POST        note_loeschen()   → noten.html
+    /daten/import                POST        daten_import()    → Weiterleitung zur Startseite
 
  GET  = Seite anzeigen (z. B. Link anklicken)
  POST = Daten abschicken (z. B. Formular absenden, etwas löschen)
@@ -40,6 +41,8 @@
 =====================================================================
 """
 
+import os
+import tempfile
 from decimal import ROUND_HALF_UP, Decimal
 from fractions import Fraction
 
@@ -488,6 +491,43 @@ def note_loeschen(note_id):
     if fach_id is None:
         abort(404)
     return redirect(url_for("fach_noten", fach_id=fach_id))
+
+
+# =====================================================================
+#  DATEN ÜBERNEHMEN
+# =====================================================================
+
+@app.route("/daten/import", methods=["POST"])
+def daten_import():
+    """Übernimmt Fächer, Lernsets und Noten aus einer hochgeladenen vokabeltrainer.db.
+
+    EINGANG:  Datei-Feld "datei" → aus dem Pop-up "Daten übernehmen" (import_dialog.html)
+    AUSGANG:  Weiterleitung zur Startseite mit einer Meldung, was dazugekommen ist
+
+    Vorhandene Einträge bleiben erhalten, siehe daten_importieren() in database.py.
+    """
+    datei = request.files.get("datei")
+    if datei is None or not datei.filename:
+        flash("Bitte wähle eine Datei aus.")
+        return redirect(url_for("index"))
+
+    # SQLite kann nur echte Dateien öffnen → Upload kurz in einem Ordner zwischenspeichern,
+    # der am Ende des with-Blocks automatisch wieder gelöscht wird
+    with tempfile.TemporaryDirectory() as ordner:
+        pfad = os.path.join(ordner, "import.db")
+        datei.save(pfad)
+        try:
+            neu = db.daten_importieren(pfad)
+        except ValueError:
+            flash("Diese Datei ist keine Vokabeltrainer-Datenbank. Wähle die Datei „vokabeltrainer.db“ aus.")
+            return redirect(url_for("index"))
+
+    if any(neu.values()):
+        flash(f"Übernommen! Neu dazugekommen: Fächer: {neu['faecher']}, Lernsets: {neu['sets']}, "
+              f"Karteikarten: {neu['karten']}, Noten: {neu['noten']}.")
+    else:
+        flash("Es war schon alles da, nichts Neues übernommen.")
+    return redirect(url_for("index"))
 
 
 # Nur wenn die Datei direkt gestartet wird (python main.py), nicht beim Import

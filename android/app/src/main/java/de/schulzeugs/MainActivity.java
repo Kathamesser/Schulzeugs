@@ -17,6 +17,7 @@ package de.schulzeugs;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.graphics.Insets;
 import android.net.Uri;
@@ -24,6 +25,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.util.Log;
 import android.view.WindowInsets;
+import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
@@ -48,7 +50,12 @@ public class MainActivity extends Activity {
     // So wird der Server nur EINMAL gestartet, auch wenn der Bildschirm neu aufgebaut wird.
     private static boolean serverGestartet = false;
 
+    private static final int DATEI_AUSWAHL = 1;  // Kennnummer, um die Antwort der Dateiauswahl zu erkennen
+
     private WebView webView;
+
+    // Hierüber bekommt der WebView die ausgewählte Datei (null = gerade keine Auswahl offen)
+    private ValueCallback<Uri[]> dateiEmpfaenger;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -76,7 +83,26 @@ public class MainActivity extends Activity {
         einstellungen.setJavaScriptEnabled(true);   // für lernen.js, suche.js, loeschen.js
         einstellungen.setDomStorageEnabled(true);
 
-        webView.setWebChromeClient(new WebChromeClient());  // damit <dialog> & Co. normal funktionieren
+        webView.setWebChromeClient(new WebChromeClient() {  // damit <dialog> & Co. normal funktionieren
+            // <input type="file"> macht im WebView von allein nichts –
+            // wir müssen die Dateiauswahl von Android selbst öffnen.
+            @Override
+            public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> empfaenger,
+                                             FileChooserParams parameter) {
+                dateiAuswahlBeenden(null);  // falls noch eine alte Auswahl offen ist
+                dateiEmpfaenger = empfaenger;
+                Intent auswahl = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                auswahl.addCategory(Intent.CATEGORY_OPENABLE);
+                auswahl.setType("*/*");  // alle Dateien, denn für .db kennt Android keinen eigenen Typ
+                try {
+                    startActivityForResult(auswahl, DATEI_AUSWAHL);
+                } catch (ActivityNotFoundException keineDateiApp) {
+                    Log.e(TAG, "Keine App zum Auswählen von Dateien gefunden", keineDateiApp);
+                    dateiAuswahlBeenden(null);
+                }
+                return true;
+            }
+        });
         webView.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
@@ -149,6 +175,27 @@ public class MainActivity extends Activity {
             }
             Log.e(TAG, "Server hat nicht rechtzeitig geantwortet");
         }, "warten-auf-server").start();
+    }
+
+    /** Wird von Android aufgerufen, wenn die Dateiauswahl geschlossen wurde. */
+    @Override
+    protected void onActivityResult(int kennnummer, int ergebnis, Intent daten) {
+        super.onActivityResult(kennnummer, ergebnis, daten);
+        if (kennnummer == DATEI_AUSWAHL) {
+            // liefert null, wenn die Auswahl abgebrochen wurde
+            dateiAuswahlBeenden(WebChromeClient.FileChooserParams.parseResult(ergebnis, daten));
+        }
+    }
+
+    /**
+     * Gibt dem WebView die ausgewählte Datei (oder null = nichts ausgewählt).
+     * Er braucht IMMER eine Antwort, sonst öffnet sich die Dateiauswahl beim nächsten Mal nicht mehr.
+     */
+    private void dateiAuswahlBeenden(Uri[] dateien) {
+        if (dateiEmpfaenger != null) {
+            dateiEmpfaenger.onReceiveValue(dateien);
+            dateiEmpfaenger = null;
+        }
     }
 
     private void zurueck() {

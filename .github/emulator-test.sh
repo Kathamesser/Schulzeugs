@@ -3,7 +3,9 @@
 #  Test für die Handy-App im Emulator (wird von android-apk.yml aufgerufen)
 #  1. APK installieren und starten
 #  2. warten, bis der Flask-Server in der App antwortet
-#  3. Startseite abrufen und Bildschirmfoto machen
+#  3. Startseite abrufen, Fach speichern, App neu starten
+#  4. Daten aus einer vokabeltrainer.db übernehmen (import-test.py)
+#  5. Bildschirmfoto machen
 # =====================================================================
 set -euo pipefail
 
@@ -44,5 +46,9 @@ curl -sf http://127.0.0.1:5123/ | grep -q "Testfach"
 echo "Fach ist nach dem Neustart der App noch da."
 
 sleep 5   # dem WebView Zeit zum Zeichnen geben
+
+# "Daten übernehmen" wie ein Mensch durchklicken
+python3 .github/import-test.py
+sleep 2
 adb exec-out screencap -p > bildschirmfoto.png
 adb logcat -d | grep -iE "schulzeugs|python" | tail -30 || true

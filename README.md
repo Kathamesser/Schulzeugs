@@ -60,6 +60,12 @@ Die App gibt es auch als Android-App (APK). Sie läuft komplett auf dem Handy, o
 
 **Updates:** Neue APK genauso herunterladen und öffnen. Sie installiert sich über die alte, Lernsets und Noten bleiben erhalten (sie liegen im privaten Speicher der App, nicht im Programmordner). Die Daten auf dem Handy sind getrennt von der `vokabeltrainer.db` auf dem PC.
 
+**Daten vom PC übernehmen:**
+1. Die Datei `vokabeltrainer.db` aus dem Projektordner aufs Handy kopieren, zum Beispiel per USB-Kabel in den Ordner **Download** oder über Google Drive. Nicht auf GitHub hochladen, denn das Repo ist öffentlich und in der Datei stehen deine Noten.
+2. In der Handy-App auf der Startseite ganz unten auf **Daten übernehmen** tippen, die Datei auswählen und **Übernehmen** tippen.
+
+Dabei kommt nur dazu, was auf dem Handy noch fehlt. Vorhandene Einträge werden nicht gelöscht oder überschrieben. Ein automatischer Abgleich ist das nicht: Was du später auf dem PC änderst, musst du wieder übernehmen. Hast du ein Lernset inzwischen geändert, steht es danach in beiden Fassungen da.
+
 Der Android-Teil liegt im Ordner `android/`:
 
 ```
@@ -86,7 +92,7 @@ Schulzeugs/
 │   ├── lernset.html     Lernset anlegen/bearbeiten
 │   ├── lernen.html      Lernmodus
 │   ├── noten.html       Noten eines Fachs
-│   └── *_dialog.html    Pop-ups (Fach anlegen, Note eintragen)
+│   └── *_dialog.html    Pop-ups (Fach anlegen, Note eintragen, Daten übernehmen)
 └── static/            CSS, JavaScript und Bilder
     ├── style.css
     ├── lernen.js        Karten umdrehen und blättern
